@@ -1,0 +1,19 @@
+name: Python CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Check import CLI
+        env:
+          DATABASE_URL: sqlite:///./ci_demo.db
+        run: python -m app.cli data/synthetic_lab_results.csv
