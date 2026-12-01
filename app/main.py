@@ -4,6 +4,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from .db import SessionLocal, init_db
 from .models import LabRecord, ValidationIssue
+import csv
+import os
+import tempfile
+from pathlib import Path
+
+from fastapi import File, UploadFile
+from .pipeline import import_csv
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -43,3 +50,77 @@ def records(status: str | None = None, limit: int = Query(100, ge=1, le=500),
              "status": x.status,
              "issues": [{"code": i.code, "message": i.message} for i in x.issues]}
             for x in db.scalars(stmt).all()]
+
+
+
+MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
+
+
+@app.post("/api/upload")
+async def upload_csv(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    filename = file.filename or ""
+
+    if Path(filename).suffix.lower() != ".csv":
+        raise HTTPException(
+            status_code=400,
+            detail="Only CSV files are allowed",
+        )
+
+    temp_path = None
+
+    try:
+        content = await file.read(MAX_UPLOAD_SIZE + 1)
+
+        if len(content) > MAX_UPLOAD_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="CSV file exceeds 5 MB limit",
+            )
+
+        if not content:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded CSV is empty",
+            )
+
+        try:
+            content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(
+                status_code=400,
+                detail="CSV must use UTF-8 encoding",
+            )
+
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            suffix=".csv",
+            delete=False,
+        ) as temporary_file:
+            temporary_file.write(content)
+            temp_path = temporary_file.name
+
+        result = import_csv(temp_path, db)
+
+        return {
+            "message": "CSV processed successfully",
+            "filename": filename,
+            "imported": result["imported"],
+            "invalid": result["invalid"],
+            "skipped_duplicates": result["skipped_duplicates"],
+        }
+
+    except (ValueError, csv.Error) as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    finally:
+        await file.close()
+        if temp_path is not None:
+            os.unlink(temp_path)
+

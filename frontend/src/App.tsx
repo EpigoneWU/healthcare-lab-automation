@@ -26,6 +26,14 @@ type LabRecord = {
   issues: ValidationIssue[]
 }
 
+type UploadResult = {
+  message: string
+  filename: string
+  imported: number
+  invalid: number
+  skipped_duplicates: number
+}
+
 function App() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [records, setRecords] = useState<LabRecord[]>([])
@@ -33,6 +41,10 @@ function App() {
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadResult, setUploadResult] = useState<UploadResult | null>(null)
+  const [uploadError, setUploadError] = useState('')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -59,6 +71,48 @@ function App() {
       setLoading(false)
     }
   }, [])
+
+
+  const handleUpload = async () => {
+    if (!selectedFile || uploading) return
+
+    setUploading(true)
+    setUploadError('')
+    setUploadResult(null)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      })
+
+      const result = await response.json()
+
+        if (!response.ok) {
+          throw new Error(
+            typeof result.detail === 'string'
+              ? result.detail
+              : 'CSV upload failed'
+          )
+        }
+
+        setUploadResult(result as UploadResult)
+        setSelectedFile(null)
+
+        // Reload summary and records from FastAPI
+        await loadData()
+      } catch (err) {
+        setUploadError(
+          err instanceof Error ? err.message : String(err)
+        )
+      } finally {
+        setUploading(false)
+      }
+  }
+
 
   useEffect(() => {
     void loadData()
@@ -93,6 +147,52 @@ function App() {
       </header>
 
       {error && <p className="error">{error}</p>}
+
+      <section className="upload-panel">
+        <div>
+          <h2>Upload Laboratory Data</h2>
+          <p>
+            Upload a synthetic CSV file to automatically validate
+            and import laboratory records.
+          </p>
+        </div>
+
+        <div className="upload-controls">
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => {
+              setSelectedFile(event.target.files?.[0] ?? null)
+              setUploadResult(null)
+              setUploadError('')
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => void handleUpload()}
+            disabled={!selectedFile || uploading}
+          >
+            {uploading ? 'Processing...' : 'Upload & Validate'}
+          </button>
+        </div>
+
+        {uploadError && (
+          <p className="upload-error">{uploadError}</p>
+        )}
+
+        {uploadResult && (
+          <div className="upload-result">
+            <strong>{uploadResult.message}</strong>
+            <p>File: {uploadResult.filename}</p>
+            <p>Imported: {uploadResult.imported}</p>
+            <p>Invalid: {uploadResult.invalid}</p>
+            <p>
+              Skipped duplicates: {uploadResult.skipped_duplicates}
+            </p>
+          </div>
+        )}
+      </section>
 
       <section className="stats">
         <div className="stat-card">

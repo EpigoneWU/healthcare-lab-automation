@@ -209,3 +209,75 @@ th {
     min-width: 0;
   }
 }
+
+
+/* CSV Upload Panel */
+
+.upload-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  margin-bottom: 32px;
+  border: 1px solid #dbe3ee;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04);
+}
+
+.upload-panel h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.upload-panel p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.upload-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.upload-controls input {
+  flex: 1;
+  min-width: 220px;
+  max-width: 480px;
+}
+
+.upload-controls button {
+  white-space: nowrap;
+}
+
+.upload-result {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+}
+
+.upload-result strong {
+  color: #1d4ed8;
+}
+
+.upload-error {
+  color: #b91c1c !important;
+}
+
+@media (max-width: 600px) {
+  .upload-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .upload-controls input {
+    min-width: 0;
+    width: 100%;
+  }
+}
