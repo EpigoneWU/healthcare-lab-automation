@@ -1,5 +1,7 @@
+import Activity from './Activity'
+import { usePage } from './usePage'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 import Analytics from './Analytics'
 import type { AnalyticsData } from './Analytics'
@@ -39,32 +41,30 @@ type UploadResult = {
 async function fetchDashboard() {
   const [
     summaryResponse,
-    recordsResponse,
     analyticsResponse,
   ] = await Promise.all([
     fetch('/api/summary'),
-    fetch('/api/records'),
     fetch('/api/analytics'),
   ])
 
   if (
     !summaryResponse.ok ||
-    !recordsResponse.ok ||
     !analyticsResponse.ok
   ) {
     throw new Error('Unable to fetch healthcare data')
   }
 
   const summaryData: Summary = await summaryResponse.json()
-  const recordsData: LabRecord[] = await recordsResponse.json()
   const analyticsData: AnalyticsData = await analyticsResponse.json()
 
-  return { summaryData, recordsData, analyticsData }
+  return { summaryData, analyticsData }
 }
 
 function App() {
   const [summary, setSummary] = useState<Summary | null>(null)
-  const [records, setRecords] = useState<LabRecord[]>([])
+  const [refresh, setRefresh] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState(false)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
@@ -76,9 +76,8 @@ function App() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null)
 
   const loadData = useCallback(() => {
-    return fetchDashboard().then(({ summaryData, recordsData, analyticsData }) => {
+    return fetchDashboard().then(({ summaryData, analyticsData }) => {
       setSummary(summaryData)
-      setRecords(recordsData)
       setAnalytics(analyticsData)
     }).catch((err: unknown) => {
       setError(err instanceof Error ? err.message : String(err))
@@ -89,6 +88,7 @@ function App() {
 
 
   const refreshData = () => {
+    setRefresh(value => value + 1)
     setLoading(true)
     setError('')
     return loadData()
@@ -126,6 +126,7 @@ function App() {
         // Reload summary and records from FastAPI
         await refreshData()
       } catch (err) {
+        setRefresh(value => value + 1)
         setUploadError(
           err instanceof Error ? err.message : String(err)
         )
@@ -139,19 +140,28 @@ function App() {
     void loadData()
   }, [loadData])
 
-  const filteredRecords = useMemo(() => {
-    return records.filter((record) => {
-      const matchesStatus = filter === 'all' || record.status === filter
+  const params = new URLSearchParams({ search: search.trim() })
+  if (filter !== 'all') params.set('status', filter)
+  const page = usePage<LabRecord>('/api/records?' + params, refresh)
 
-      const keyword = search.toLowerCase().trim()
-      const matchesSearch =
-        record.patient_id.toLowerCase().includes(keyword) ||
-        record.source_id.toLowerCase().includes(keyword) ||
-        record.test_code.toLowerCase().includes(keyword)
-
-      return matchesStatus && matchesSearch
-    })
-  }, [records, search, filter])
+  async function exportInvalid() {
+    setExporting(true)
+    setExportError(false)
+    try {
+      const response = await fetch('/api/records/invalid.csv')
+      if (!response.ok) throw new Error()
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(await response.blob())
+      link.download = 'invalid-records.csv'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      setRefresh(value => value + 1)
+    } catch {
+      setExportError(true)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <main className="dashboard">
@@ -245,28 +255,34 @@ function App() {
         <div className="records-header">
           <div>
             <h2>Laboratory Records</h2>
-            <p>{filteredRecords.length} records displayed</p>
+            <p>Search all records by patient, source or test.</p>
           </div>
 
           <div className="controls">
             <input
               type="search"
+              aria-label="Search records"
               placeholder="Search patient, source or test..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => { page.reset(); setSearch(event.target.value) }}
             />
 
             <select
+              aria-label="Record status"
               value={filter}
-              onChange={(event) => setFilter(event.target.value)}
+              onChange={(event) => { page.reset(); setFilter(event.target.value) }}
             >
               <option value="all">All Records</option>
               <option value="valid">Valid</option>
               <option value="invalid">Invalid</option>
             </select>
+            <button onClick={exportInvalid} disabled={exporting || !summary?.invalid_records}>
+              {exporting ? 'Exporting…' : 'Export all invalid (CSV)'}
+            </button>
           </div>
         </div>
 
+        {exportError && <p role="alert">Export failed. Please try again.</p>}
         <div className="table-container">
           <table>
             <thead>
@@ -282,7 +298,7 @@ function App() {
             </thead>
 
             <tbody>
-              {filteredRecords.map((record) => (
+              {page.rows.map((record) => (
                 <tr key={record.id}>
                   <td>{record.source_id}</td>
                   <td>{record.patient_id}</td>
@@ -297,7 +313,7 @@ function App() {
                   <td>
                     {record.issues.length > 0
                       ? record.issues.map((issue) => (
-                          <div className="issue" key={issue.code}>
+                          <div className="issue" key={issue.message}>
                             <strong>{issue.code}</strong>
                             <span>{issue.message}</span>
                           </div>
@@ -309,7 +325,7 @@ function App() {
             </tbody>
           </table>
 
-          {!loading && !error && filteredRecords.length === 0 && (
+          {!loading && !error && page.ready && page.rows.length === 0 && (
             <p className="empty">
               {summary?.total_records === 0
                 ? 'No records yet. Upload a synthetic CSV to get started.'
@@ -317,7 +333,9 @@ function App() {
             </p>
           )}
         </div>
+        {page.pager}
       </section>
+      <Activity refresh={refresh} />
     </main>
   )
 }

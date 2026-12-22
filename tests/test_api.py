@@ -71,3 +71,98 @@ def test_bad_upload(client, name, data):
 
 def test_size_limit(client):
     assert upload(client, b"x" * (main.MAX_UPLOAD_SIZE + 1)).status_code == 413
+
+
+def test_paged_search_and_filter(client):
+    data = HEADER + b"".join(f"S{i},P{i},GLUCOSE,95,mg/dL\n".encode() for i in range(101))
+    data += b"LAST,Case_%,GLUCOSE,-5,mg/dL\n"
+    assert upload(client, data).json()["imported"] == 102
+    first = client.get("/api/records")
+    assert len(first.json()) == 100
+    assert first.headers["X-Total-Count"] == "102"
+    last = client.get("/api/records?offset=100&limit=2")
+    assert [row["source_id"] for row in last.json()] == ["S100", "LAST"]
+    for term in ["last", "CASE", "glucose", "_%", "%"]:
+        result = client.get("/api/records", params={"search": term, "status": "invalid"})
+        assert result.headers["X-Total-Count"] == "1"
+        assert result.json()[0]["source_id"] == "LAST"
+    assert client.get("/api/records?search=_&status=valid").json() == []
+    assert client.get("/api/records?offset=102").json() == []
+
+
+@pytest.mark.parametrize("route", ["records", "audit", "imports"])
+def test_page_limits(client, route):
+    assert client.get(f"/api/{route}?offset=-1").status_code == 422
+    assert client.get(f"/api/{route}?limit=501").status_code == 422
+
+
+def test_history_and_audit(client):
+    assert client.get("/api/imports").json() == []
+    data = HEADER + b"A,P1,GLUCOSE,95,mg/dL\n"
+    upload(client, data, "first.csv")
+    upload(client, data, "retry.csv")
+    assert upload(client, b"bad", "bad.csv").status_code == 400
+    history = client.get("/api/imports?limit=2")
+    assert history.headers["X-Total-Count"] == "3"
+    failure, retry = history.json()
+    assert failure["outcome"] == "failed" and failure["error"]
+    assert failure["imported"] == 0
+    assert retry["skipped_duplicates"] == 1
+    assert retry["filename"] == "retry.csv"
+    first = client.get("/api/imports?offset=2").json()[0]
+    assert first["imported"] == 1 and first["channel"] == "api"
+    assert first["created_at"] and first["filename"] == "first.csv"
+    assert len(client.get("/api/records/invalid.csv").text.splitlines()) == 1
+    audit = client.get("/api/audit?limit=1")
+    assert audit.headers["X-Total-Count"] == "4"
+    assert audit.json()[0]["action"] == "export"
+    assert len(client.get("/api/imports").json()) == 3
+
+
+def test_export_all_invalid_with_issues(client):
+    import csv
+    from io import StringIO
+
+    data = HEADER + b"OK,P1,GLUCOSE,95,mg/dL\n"
+    data += b"".join(f'I{i},"P,2",GLUCOSE,-5,mg/dL\n'.encode() for i in range(101))
+    data += b"=1+1,P1,GLUCOSE,abc,mg/dL\n"
+    assert upload(client, data).json()["invalid"] == 102
+    response = client.get("/api/records/invalid.csv")
+    assert "attachment" in response.headers["content-disposition"]
+    rows = list(csv.DictReader(StringIO(response.text)))
+    assert len(rows) == 102 and all(row["source_id"] != "OK" for row in rows)
+    assert rows[0]["result"] == "-5" and rows[0]["patient_id"] == "P,2"
+    assert "INVALID_RESULT" in rows[0]["issues"]
+    assert rows[-1]["source_id"] == "'=1+1"
+    assert client.get("/api/audit").json()[0]["exported"] == 102
+
+
+def test_cli_history_on_existing_database(tmp_path, monkeypatch):
+    import sys
+    from app import cli
+    from app.models import LabRecord, ValidationIssue
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
+    LabRecord.__table__.create(engine)
+    ValidationIssue.__table__.create(engine)
+    sessions = sessionmaker(engine)
+    with sessions.begin() as session:
+        session.add(LabRecord(source_id="old", patient_id="P1", test_code="GLUCOSE",
+                              result_raw="95", unit="mg/dL", status="valid"))
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(cli, "SessionLocal", sessions)
+    monkeypatch.setattr(main, "SessionLocal", sessions)
+    path = tmp_path / "demo.csv"
+    monkeypatch.setattr(sys, "argv", ["app.cli", str(path)])
+    path.write_bytes(HEADER + b"old,P1,GLUCOSE,99,mg/dL\nnew,P2,GLUCOSE,0,mg/dL\n")
+    cli.main()
+    path.write_bytes(b"wrong header")
+    with pytest.raises(ValueError):
+        cli.main()
+    with TestClient(main.app) as client:
+        assert [r["result"] for r in client.get("/api/records").json()] == ["95", "0"]
+        failed, success = client.get("/api/imports").json()
+        assert failed["outcome"] == "failed" and failed["channel"] == "cli"
+        assert success["filename"] == "demo.csv" and success["channel"] == "cli"
+        assert success["imported"] == success["skipped_duplicates"] == 1
+    engine.dispose()

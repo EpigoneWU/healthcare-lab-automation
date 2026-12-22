@@ -5,12 +5,12 @@ import csv
 from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from .models import LabRecord, ValidationIssue
+from .models import Activity, LabRecord, ValidationIssue
 from .validation import validate
 
 REQUIRED_HEADERS = {"source_id", "patient_id", "test_code", "result", "unit"}
 
-def import_csv(path: str | Path, session: Session) -> dict[str, int]:
+def import_csv(path: str | Path, session: Session, *, upload_name: str | None = None) -> dict[str, int]:
     summary = {"imported": 0, "invalid": 0, "skipped_duplicates": 0}
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -40,4 +40,14 @@ def import_csv(path: str | Path, session: Session) -> dict[str, int]:
                 session.flush()
                 summary["imported"] += 1
                 summary["invalid"] += bool(issues)
+            session.add(Activity(action="import", channel="api" if upload_name else "cli",
+                                 filename=upload_name or Path(path).name,
+                                 outcome="success", **summary))
     return summary
+
+
+def record_failure(session: Session, filename: str, channel: str, error: str):
+    session.rollback()
+    with session.begin():
+        session.add(Activity(action="import", channel=channel, filename=filename,
+                             outcome="failed", error=error))

@@ -334,3 +334,22 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+.activity { margin-top: 32px; }
+.activity td { overflow-wrap: anywhere; }
+.controls, .records-header { flex-wrap: wrap; }
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 14px;
+  color: #475569;
+}
+.pager span { margin-right: auto; }
+.pager button { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.pager button:hover:not(:disabled) { background: #dbeafe; }
+@media (max-width: 600px) {
+  .controls, .controls input { width: 100%; min-width: 0; }
+}

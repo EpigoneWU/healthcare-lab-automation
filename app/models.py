@@ -26,3 +26,18 @@ class ValidationIssue(Base):
     code: Mapped[str] = mapped_column(String(50))
     message: Mapped[str] = mapped_column(Text)
     record: Mapped[LabRecord] = relationship(back_populates="issues")
+
+
+class Activity(Base):
+    __tablename__ = "activity"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    action: Mapped[str] = mapped_column(String(16), index=True)
+    channel: Mapped[str] = mapped_column(String(8))
+    filename: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(String(16))
+    imported: Mapped[int] = mapped_column(default=0)
+    invalid: Mapped[int] = mapped_column(default=0)
+    skipped_duplicates: Mapped[int] = mapped_column(default=0)
+    exported: Mapped[int] = mapped_column(default=0)
+    error: Mapped[str | None] = mapped_column(Text)

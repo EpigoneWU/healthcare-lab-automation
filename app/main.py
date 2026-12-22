@@ -1,16 +1,19 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, select, or_
 from sqlalchemy.orm import Session, selectinload
 from .db import SessionLocal, init_db
-from .models import LabRecord, ValidationIssue
+from .models import Activity, LabRecord, ValidationIssue
 import csv
 import os
 import tempfile
 from pathlib import Path
 
-from fastapi import File, UploadFile
-from .pipeline import import_csv
+from fastapi import File, UploadFile, Response
+from datetime import timezone
+from io import StringIO
+import re
+from .pipeline import import_csv, record_failure
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -37,19 +40,28 @@ def summary(db: Session = Depends(get_db)):
             "invalid_records": invalid, "validation_issues": issues,
             "data_quality_pass_rate": round((total - invalid) / total * 100, 2) if total else None}
 
+def page(stmt, db, response, limit, offset):
+    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
+    response.headers["X-Total-Count"] = str(total)
+    return db.scalars(stmt.offset(offset).limit(limit)).all()
+
+
 @app.get("/api/records")
-def records(status: str | None = None, limit: int = Query(100, ge=1, le=500),
-            db: Session = Depends(get_db)):
+def records(response: Response, status: str | None = None, limit: int = Query(100, ge=1, le=500),
+            offset: int = Query(0, ge=0), search: str = "", db: Session = Depends(get_db)):
     if status not in (None, "valid", "invalid"):
         raise HTTPException(400, "status must be valid or invalid")
-    stmt = select(LabRecord).options(selectinload(LabRecord.issues)).order_by(LabRecord.id).limit(limit)
+    stmt = select(LabRecord).options(selectinload(LabRecord.issues)).order_by(LabRecord.id)
     if status:
         stmt = stmt.where(LabRecord.status == status)
+    if search.strip():
+        stmt = stmt.where(or_(*(field.icontains(search.strip(), autoescape=True)
+                                for field in (LabRecord.source_id, LabRecord.patient_id, LabRecord.test_code))))
     return [{"id": x.id, "source_id": x.source_id, "patient_id": x.patient_id,
              "test_code": x.test_code, "result": x.result_raw, "unit": x.unit,
              "status": x.status,
              "issues": [{"code": i.code, "message": i.message} for i in x.issues]}
-            for x in db.scalars(stmt).all()]
+            for x in page(stmt, db, response, limit, offset)]
 
 
 
@@ -61,7 +73,17 @@ async def upload_csv(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    filename = file.filename or ""
+    filename = Path((file.filename or "").replace("\\", "/")).name
+    try:
+        return await process_upload(file, db, filename)
+    except HTTPException as exc:
+        record_failure(db, filename, "api", str(exc.detail))
+        raise
+    finally:
+        await file.close()
+
+
+async def process_upload(file: UploadFile, db: Session, filename: str):
 
     if Path(filename).suffix.lower() != ".csv":
         raise HTTPException(
@@ -102,7 +124,7 @@ async def upload_csv(
             temporary_file.write(content)
             temp_path = temporary_file.name
 
-        result = import_csv(temp_path, db)
+        result = import_csv(temp_path, db, upload_name=filename)
 
         return {
             "message": "CSV processed successfully",
@@ -120,7 +142,6 @@ async def upload_csv(
         ) from exc
 
     finally:
-        await file.close()
         if temp_path is not None:
             os.unlink(temp_path)
 
@@ -164,3 +185,59 @@ def analytics(db: Session = Depends(get_db)):
         ],
     }
 
+
+
+def activity_page(db, response, limit, offset, *, imports_only=False):
+    stmt = select(Activity).order_by(Activity.id.desc())
+    if imports_only:
+        stmt = stmt.where(Activity.action == "import")
+    rows = page(stmt, db, response, limit, offset)
+    # SQLite drops timezone information on read. All writes use UTC.
+    return [{"id": row.id, "created_at": row.created_at.replace(tzinfo=timezone.utc),
+             "action": row.action, "channel": row.channel, "filename": row.filename,
+             "outcome": row.outcome, "imported": row.imported, "invalid": row.invalid,
+             "skipped_duplicates": row.skipped_duplicates, "exported": row.exported,
+             "error": row.error} for row in rows]
+
+
+@app.get("/api/imports")
+def imports(response: Response, limit: int = Query(25, ge=1, le=500),
+            offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
+    return activity_page(db, response, limit, offset, imports_only=True)
+
+
+@app.get("/api/audit")
+def audit(response: Response, limit: int = Query(25, ge=1, le=500),
+          offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
+    return activity_page(db, response, limit, offset)
+
+
+def csv_cell(value: str):
+    # Neutralize spreadsheet formulas in user-controlled columns.
+    if re.fullmatch(r"[+-][0-9]+(?:\.[0-9]+)?", value):
+        return value
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+
+
+@app.get("/api/records/invalid.csv")
+def export_invalid(db: Session = Depends(get_db)):
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["source_id", "patient_id", "test_code", "result", "unit", "issues"])
+    stmt = (select(LabRecord).where(LabRecord.status == "invalid")
+            .options(selectinload(LabRecord.issues)).order_by(LabRecord.id)
+            .execution_options(yield_per=500))
+    count = 0
+    for row in db.scalars(stmt):
+        issues = " | ".join(f"{i.code}: {i.message}" for i in row.issues)
+        writer.writerow(map(csv_cell, [row.source_id, row.patient_id, row.test_code,
+                                       row.result_raw, row.unit, issues]))
+        count += 1
+    filename = "invalid-records.csv"
+    db.add(Activity(action="export", channel="api", filename=filename,
+                    outcome="success", exported=count))
+    db.commit()
+    return Response(output.getvalue(), media_type="text/csv", headers={
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Cache-Control": "no-store",
+    })
