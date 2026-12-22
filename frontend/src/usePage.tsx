@@ -1,3 +1,4 @@
+import { request } from './api'
 import { useEffect, useState } from 'react'
 
 const size = 25
@@ -20,7 +21,7 @@ export function usePage<T>(path: string, refresh: number) {
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(endpoint, { signal: controller.signal })
+        const response = await request(endpoint, { signal: controller.signal })
         if (!response.ok) throw new Error()
         const rows: T[] = await response.json()
         const total = Number(response.headers.get('X-Total-Count'))

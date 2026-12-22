@@ -1,3 +1,4 @@
+import { request } from './api'
 import Activity from './Activity'
 import { usePage } from './usePage'
 
@@ -43,8 +44,8 @@ async function fetchDashboard() {
     summaryResponse,
     analyticsResponse,
   ] = await Promise.all([
-    fetch('/api/summary'),
-    fetch('/api/analytics'),
+    request('/api/summary'),
+    request('/api/analytics'),
   ])
 
   if (
@@ -60,7 +61,7 @@ async function fetchDashboard() {
   return { summaryData, analyticsData }
 }
 
-function App() {
+function App({ onLogout }: { onLogout?: () => void }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [exporting, setExporting] = useState(false)
@@ -105,7 +106,7 @@ function App() {
       const formData = new FormData()
       formData.append('file', selectedFile)
 
-      const response = await fetch('/api/upload', {
+      const response = await request('/api/upload', {
         method: 'POST',
         body: formData,
       })
@@ -148,7 +149,7 @@ function App() {
     setExporting(true)
     setExportError(false)
     try {
-      const response = await fetch('/api/records/invalid.csv')
+      const response = await request('/api/records/invalid.csv')
       if (!response.ok) throw new Error()
       const link = document.createElement('a')
       link.href = URL.createObjectURL(await response.blob())
@@ -172,6 +173,7 @@ function App() {
           <small>Synthetic data only · Not for clinical decision-making</small>
         </div>
 
+        {onLogout && <button onClick={onLogout}>Sign out</button>}
         <button onClick={() => void refreshData()} disabled={loading}>
           {loading ? 'Loading...' : 'Refresh Data'}
         </button>

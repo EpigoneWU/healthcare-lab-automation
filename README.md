@@ -31,6 +31,32 @@ python -m pytest -q
 
 Expected initial sample import: **8 imported**, **5 invalid**, **0 duplicates**. Re-importing the same CSV skips all 8 records. This count reflects only demonstration validation rules.
 
+## Access and database setup
+
+SQLite remains the local demo default. With no `LAB_ACCESS_TOKEN` set, the SQLite demo allows anonymous access. Keep it on loopback. Setting the token enables sign-in. PostgreSQL requires a token for API startup. Generate it once per session and keep it out of source control.
+
+```bash
+export LAB_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+# For PostgreSQL, set DATABASE_URL in your environment using a dedicated empty database.
+# Example format: postgresql+psycopg://user:password@localhost:5432/lab
+python -m app.db
+uvicorn app.main:app --host 127.0.0.1
+```
+
+Enter the same token on the dashboard or use Swagger's Authorize button. For shell requests add `-H "Authorization: Bearer $LAB_ACCESS_TOKEN"` to curl. All routes under `/api` require it in protected mode. Health and API documentation remain public. The dashboard keeps the token in memory until sign-out or reload. Sign-out clears this browser session only. Rotate the environment value and restart the server to invalidate a shared token. Use HTTPS outside local testing ([Bearer token guidance](https://www.rfc-editor.org/rfc/rfc6750)).
+
+### Optional SQLite transfer
+
+Back up SQLite and pause imports first. Configure `DATABASE_URL` for a separate, empty PostgreSQL database and run from the repository root.
+
+```bash
+python -m app.migrate ./healthcare.db
+```
+
+The command opens the source read-only, applies Alembic migrations to the target, checks for existing application rows, and copies records, issues and activity in one data transaction. IDs and UTC timestamps are preserved. Verify the reported counts before switching the API. Unset `DATABASE_URL` to return to SQLite. No changes made after switching are synchronized back.
+
+API and CLI startup also apply pending migrations. The baseline adopts existing Sprint 1 and 2 tables without deleting rows. Run migrations once before starting multiple workers. Restore a backup for rollback.
+
 ## Dashboard and API
 
 With FastAPI running, open a second terminal using Node.js 22.18 or newer in the 22.x series.
@@ -64,7 +90,7 @@ Restart the API or run the CLI to create the activity table alongside existing r
 
 ## Verification
 
-Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs both jobs on pushes, pull requests and manual dispatch.
+Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs both jobs on pushes, pull requests and manual dispatch.
 
 ## Main tables
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.
@@ -72,14 +98,14 @@ Run `python -m pytest -q` from the repository root. API tests use temporary SQLi
 - `validation_issues`: relationship to record, issue code, explanation.
 
 ## Roadmap
-- **Phase 2**: Authentication, import jobs, scheduled execution, PostgreSQL and migrations.
+- **Phase 2**: Individual user accounts, import jobs and scheduled execution.
 - **Phase 3**: Scheduled reports and deployment automation.
 - **Phase 4**: FHIR R4 Observation ingestion from synthetic Synthea datasets, mapping and data provenance.
 
 ## Security / privacy boundary
 - No real patient data; all IDs and observations are fictitious.
 - No clinical interpretation, medical recommendations or live alerting.
-- Development-only configuration; add authentication, access controls, rate limits, backups, database migrations and security review before any actual deployment.
+- Development-only configuration; add per-user access controls, rate limits, backups and security review before any actual deployment.
 
 ## Reference
 Synthea synthetic patient generator: https://github.com/synthetichealth/synthea

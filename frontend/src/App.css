@@ -353,3 +353,7 @@ th {
 @media (max-width: 600px) {
   .controls, .controls input { width: 100%; min-width: 0; }
 }
+
+.access { max-width: 460px; padding-top: 12vh; }
+.access form, .access label { display: grid; gap: 14px; }
+.access input { min-width: 0; }

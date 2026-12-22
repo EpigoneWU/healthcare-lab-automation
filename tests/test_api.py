@@ -10,6 +10,7 @@ HEADER = b"source_id,patient_id,test_code,result,unit\n"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("LAB_ACCESS_TOKEN", raising=False)
     engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
     monkeypatch.setattr(db, "engine", engine)
     monkeypatch.setattr(main, "SessionLocal", sessionmaker(engine, autoflush=False))
@@ -138,6 +139,7 @@ def test_export_all_invalid_with_issues(client):
 
 
 def test_cli_history_on_existing_database(tmp_path, monkeypatch):
+    monkeypatch.delenv("LAB_ACCESS_TOKEN", raising=False)
     import sys
     from app import cli
     from app.models import LabRecord, ValidationIssue
@@ -166,3 +168,26 @@ def test_cli_history_on_existing_database(tmp_path, monkeypatch):
         assert success["filename"] == "demo.csv" and success["channel"] == "cli"
         assert success["imported"] == success["skipped_duplicates"] == 1
     engine.dispose()
+
+
+def test_access_control(client, monkeypatch):
+    token = "a" * 40
+    monkeypatch.setenv("LAB_ACCESS_TOKEN", token)
+    assert client.get("/health").status_code == 200
+    for path in ("session", "records", "analytics", "summary", "audit", "imports", "records/invalid.csv"):
+        response = client.get("/api/" + path)
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+    assert upload(client, HEADER).status_code == 401
+    client.headers["Authorization"] = "Bearer wrong"
+    assert client.get("/api/session").status_code == 401
+    client.headers["Authorization"] = "Bearer " + token
+    assert client.get("/api/session").json() == {"authenticated": True}
+    assert upload(client, HEADER).status_code == 200
+    assert len(client.get("/api/audit").json()) == 1
+
+
+def test_reject_empty_token(monkeypatch):
+    monkeypatch.setenv("LAB_ACCESS_TOKEN", "")
+    with pytest.raises(RuntimeError, match="LAB_ACCESS_TOKEN"):
+        main.configured_token()

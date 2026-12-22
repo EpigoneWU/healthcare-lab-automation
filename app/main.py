@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, HTTPException, Query
+from .auth import configured_token, require_access
+from fastapi import APIRouter, FastAPI, Depends, HTTPException, Query
 from sqlalchemy import func, select, or_
 from sqlalchemy.orm import Session, selectinload
 from .db import SessionLocal, init_db
@@ -17,11 +18,15 @@ from .pipeline import import_csv, record_failure
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configured_token()
     init_db()
     yield
 
 app = FastAPI(title="Healthcare Lab Data Quality API", version="0.1.0", lifespan=lifespan,
               description="Synthetic data only. Data validation, not clinical decision support.")
+
+api = APIRouter(prefix="/api", dependencies=[Depends(require_access)])
+
 
 def get_db():
     with SessionLocal() as session:
@@ -31,7 +36,7 @@ def get_db():
 def health():
     return {"status": "ok"}
 
-@app.get("/api/summary")
+@api.get("/summary")
 def summary(db: Session = Depends(get_db)):
     total = db.scalar(select(func.count()).select_from(LabRecord)) or 0
     invalid = db.scalar(select(func.count()).select_from(LabRecord).where(LabRecord.status == "invalid")) or 0
@@ -46,7 +51,7 @@ def page(stmt, db, response, limit, offset):
     return db.scalars(stmt.offset(offset).limit(limit)).all()
 
 
-@app.get("/api/records")
+@api.get("/records")
 def records(response: Response, status: str | None = None, limit: int = Query(100, ge=1, le=500),
             offset: int = Query(0, ge=0), search: str = "", db: Session = Depends(get_db)):
     if status not in (None, "valid", "invalid"):
@@ -68,7 +73,7 @@ def records(response: Response, status: str | None = None, limit: int = Query(10
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
 
 
-@app.post("/api/upload")
+@api.post("/upload")
 async def upload_csv(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -145,7 +150,7 @@ async def process_upload(file: UploadFile, db: Session, filename: str):
         if temp_path is not None:
             os.unlink(temp_path)
 
-@app.get("/api/analytics")
+@api.get("/analytics")
 def analytics(db: Session = Depends(get_db)):
     status_rows = db.execute(
         select(
@@ -193,20 +198,21 @@ def activity_page(db, response, limit, offset, *, imports_only=False):
         stmt = stmt.where(Activity.action == "import")
     rows = page(stmt, db, response, limit, offset)
     # SQLite drops timezone information on read. All writes use UTC.
-    return [{"id": row.id, "created_at": row.created_at.replace(tzinfo=timezone.utc),
+    return [{"id": row.id, "created_at": (row.created_at.astimezone(timezone.utc) if row.created_at.tzinfo
+                             else row.created_at.replace(tzinfo=timezone.utc)),
              "action": row.action, "channel": row.channel, "filename": row.filename,
              "outcome": row.outcome, "imported": row.imported, "invalid": row.invalid,
              "skipped_duplicates": row.skipped_duplicates, "exported": row.exported,
              "error": row.error} for row in rows]
 
 
-@app.get("/api/imports")
+@api.get("/imports")
 def imports(response: Response, limit: int = Query(25, ge=1, le=500),
             offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     return activity_page(db, response, limit, offset, imports_only=True)
 
 
-@app.get("/api/audit")
+@api.get("/audit")
 def audit(response: Response, limit: int = Query(25, ge=1, le=500),
           offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     return activity_page(db, response, limit, offset)
@@ -219,7 +225,7 @@ def csv_cell(value: str):
     return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
 
 
-@app.get("/api/records/invalid.csv")
+@api.get("/records/invalid.csv")
 def export_invalid(db: Session = Depends(get_db)):
     output = StringIO(newline="")
     writer = csv.writer(output)
@@ -241,3 +247,12 @@ def export_invalid(db: Session = Depends(get_db)):
         "Content-Disposition": f'attachment; filename="{filename}"',
         "Cache-Control": "no-store",
     })
+
+
+
+@api.get("/session")
+def session_status():
+    return {"authenticated": configured_token() is not None}
+
+
+app.include_router(api)
