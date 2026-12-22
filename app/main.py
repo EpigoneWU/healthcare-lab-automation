@@ -124,3 +124,43 @@ async def upload_csv(
         if temp_path is not None:
             os.unlink(temp_path)
 
+@app.get("/api/analytics")
+def analytics(db: Session = Depends(get_db)):
+    status_rows = db.execute(
+        select(
+            LabRecord.status,
+            func.count(LabRecord.id)
+        ).group_by(LabRecord.status)
+    ).all()
+
+    issue_rows = db.execute(
+        select(
+            ValidationIssue.code,
+            func.count(ValidationIssue.id)
+        ).group_by(ValidationIssue.code)
+        .order_by(func.count(ValidationIssue.id).desc())
+    ).all()
+
+    test_rows = db.execute(
+        select(
+            LabRecord.test_code,
+            func.count(LabRecord.id)
+        ).group_by(LabRecord.test_code)
+        .order_by(func.count(LabRecord.id).desc())
+    ).all()
+
+    return {
+        "status_distribution": [
+            {"name": status, "value": count}
+            for status, count in status_rows
+        ],
+        "issue_distribution": [
+            {"code": code, "count": count}
+            for code, count in issue_rows
+        ],
+        "test_distribution": [
+            {"test_code": code, "count": count}
+            for code, count in test_rows
+        ],
+    }
+

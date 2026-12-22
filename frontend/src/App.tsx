@@ -1,13 +1,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
+import Analytics from './Analytics'
+import type { AnalyticsData } from './Analytics'
 
 type Summary = {
   total_records: number
   valid_records: number
   invalid_records: number
   validation_issues: number
-  data_quality_pass_rate: number
+  data_quality_pass_rate: number | null
 }
 
 type ValidationIssue = {
@@ -34,6 +36,32 @@ type UploadResult = {
   skipped_duplicates: number
 }
 
+async function fetchDashboard() {
+  const [
+    summaryResponse,
+    recordsResponse,
+    analyticsResponse,
+  ] = await Promise.all([
+    fetch('/api/summary'),
+    fetch('/api/records'),
+    fetch('/api/analytics'),
+  ])
+
+  if (
+    !summaryResponse.ok ||
+    !recordsResponse.ok ||
+    !analyticsResponse.ok
+  ) {
+    throw new Error('Unable to fetch healthcare data')
+  }
+
+  const summaryData: Summary = await summaryResponse.json()
+  const recordsData: LabRecord[] = await recordsResponse.json()
+  const analyticsData: AnalyticsData = await analyticsResponse.json()
+
+  return { summaryData, recordsData, analyticsData }
+}
+
 function App() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [records, setRecords] = useState<LabRecord[]>([])
@@ -45,33 +73,26 @@ function App() {
   const [uploading, setUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null)
   const [uploadError, setUploadError] = useState('')
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null)
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError('')
-
-    try {
-      const [summaryResponse, recordsResponse] = await Promise.all([
-        fetch('/api/summary'),
-        fetch('/api/records'),
-      ])
-
-      if (!summaryResponse.ok || !recordsResponse.ok) {
-        throw new Error('Unable to fetch healthcare data')
-      }
-
-      const summaryData: Summary = await summaryResponse.json()
-      const recordsData: LabRecord[] = await recordsResponse.json()
-
+  const loadData = useCallback(() => {
+    return fetchDashboard().then(({ summaryData, recordsData, analyticsData }) => {
       setSummary(summaryData)
       setRecords(recordsData)
-    } catch (err) {
+      setAnalytics(analyticsData)
+    }).catch((err: unknown) => {
       setError(err instanceof Error ? err.message : String(err))
-    } finally {
+    }).finally(() => {
       setLoading(false)
-    }
+    })
   }, [])
 
+
+  const refreshData = () => {
+    setLoading(true)
+    setError('')
+    return loadData()
+  }
 
   const handleUpload = async () => {
     if (!selectedFile || uploading) return
@@ -103,7 +124,7 @@ function App() {
         setSelectedFile(null)
 
         // Reload summary and records from FastAPI
-        await loadData()
+        await refreshData()
       } catch (err) {
         setUploadError(
           err instanceof Error ? err.message : String(err)
@@ -141,7 +162,7 @@ function App() {
           <small>Synthetic data only · Not for clinical decision-making</small>
         </div>
 
-        <button onClick={() => void loadData()} disabled={loading}>
+        <button onClick={() => void refreshData()} disabled={loading}>
           {loading ? 'Loading...' : 'Refresh Data'}
         </button>
       </header>
@@ -213,10 +234,12 @@ function App() {
         <div className="stat-card">
           <h3>Validation Pass Rate</h3>
           <strong>
-            {summary ? `${summary.data_quality_pass_rate}%` : '—'}
+            {summary?.data_quality_pass_rate != null ? `${summary.data_quality_pass_rate}%` : '—'}
           </strong>
         </div>
       </section>
+
+      {summary && summary.total_records > 0 && <Analytics data={analytics} />}
 
       <section className="records">
         <div className="records-header">
@@ -286,8 +309,12 @@ function App() {
             </tbody>
           </table>
 
-          {filteredRecords.length === 0 && (
-            <p className="empty">No matching records found.</p>
+          {!loading && !error && filteredRecords.length === 0 && (
+            <p className="empty">
+              {summary?.total_records === 0
+                ? 'No records yet. Upload a synthetic CSV to get started.'
+                : 'No matching records found.'}
+            </p>
           )}
         </div>
       </section>
