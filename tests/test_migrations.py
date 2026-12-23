@@ -37,6 +37,7 @@ def postgres():
         yield engine
     finally:
         with engine.begin() as conn:
+            conn.execute(text("RESET search_path"))
             conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))
         engine.dispose()
 

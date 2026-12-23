@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: healthcare-lab
+    runtime: docker
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    healthCheckPath: /ready
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: healthcare-lab-db
+          property: connectionString
+      - key: LAB_ACCESS_TOKEN
+        sync: false
+
+databases:
+  - name: healthcare-lab-db
+    region: singapore
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+    ipAllowList: []

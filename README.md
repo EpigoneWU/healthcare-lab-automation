@@ -3,14 +3,18 @@
 A portfolio project demonstrating ETL, validation, SQL persistence, REST APIs and CI for **synthetic** healthcare lab data. Not for medical use or clinical decision support.
 
 ## Features
-- Imports a CSV of **entirely fictional** records into SQLite via the CLI or the React dashboard
+- Imports a CSV of **entirely fictional** records into SQLite or PostgreSQL via the CLI or the React dashboard
 - Validates required fields, demo test codes, units and numeric format
 - Preserves invalid rows with explainable validation issues for auditability
 - Avoids re-importing rows that share an existing `source_id`
 - Provides CSV uploads, record filtering, summary metrics and charts by status, issue and test code
-- Runs pytest, a sample import, frontend lint and a production build on GitHub Actions CI
+- Runs pytest, a sample import, frontend lint, a production build and a Docker Compose smoke test on GitHub Actions CI
 
 **Important:** Quality rules are illustrative and not validated clinical reference ranges. `data_quality_pass_rate` means records passing the demo schema checks, not accuracy or clinical safety. Do not upload real patient information to this repository.
+
+## Docker and cloud deployment
+
+The [deployment guide](docs/deployment.md) covers Docker Compose, persistent PostgreSQL storage, readiness checks, backups and an optional paid Render Blueprint. The container serves the React dashboard and FastAPI on one port and requires an access token. Existing SQLite files stay outside the image.
 
 ## Run locally (Python 3.12+)
 ```bash
@@ -99,7 +103,7 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 
 ## Roadmap
 - **Phase 2**: Individual user accounts, import jobs and scheduled execution.
-- **Phase 3**: Scheduled reports and deployment automation.
+- **Phase 3**: Scheduled reports and deployment monitoring.
 - **Phase 4**: FHIR R4 Observation ingestion from synthetic Synthea datasets, mapping and data provenance.
 
 ## Security / privacy boundary

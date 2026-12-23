@@ -46,3 +46,20 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test an isolated deployment
+        run: |
+          export COMPOSE_PROJECT_NAME="lab_ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export LAB_ACCESS_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$LAB_ACCESS_TOKEN"
+          trap 'docker compose down --volumes' EXIT
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+          bash scripts/check-deployment.sh

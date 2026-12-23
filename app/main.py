@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from .auth import configured_token, require_access
 from fastapi import APIRouter, FastAPI, Depends, HTTPException, Query
 from sqlalchemy import func, select, or_
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from .db import SessionLocal, init_db
 from .models import Activity, LabRecord, ValidationIssue
@@ -35,6 +36,16 @@ def get_db():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready(db: Session = Depends(get_db)):
+    try:
+        db.execute(select(LabRecord.id).limit(1))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Database unavailable") from None
+    return {"status": "ready"}
+
 
 @api.get("/summary")
 def summary(db: Session = Depends(get_db)):
