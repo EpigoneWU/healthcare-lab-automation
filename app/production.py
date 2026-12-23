@@ -4,14 +4,14 @@ from pathlib import Path
 
 from fastapi.staticfiles import StaticFiles
 
-from .auth import configured_token
+from .auth import configured_token, signing_key
 from .main import app
 
 
 def configure(application, directory: Path):
     if not os.getenv("DATABASE_URL"):
         raise RuntimeError("Set DATABASE_URL to a persistent database.")
-    if configured_token() is None:
+    if signing_key() is None and configured_token() is None:
         raise RuntimeError("Set LAB_ACCESS_TOKEN for container deployments.")
     if not (directory / "index.html").is_file():
         raise RuntimeError("Build the dashboard before starting the container.")

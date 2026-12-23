@@ -5,6 +5,7 @@ import { usePage } from "./usePage"
 type EventRow = {
   id: number
   created_at: string
+  actor?: string
   action: string
   channel: string
   filename: string
@@ -17,7 +18,7 @@ type EventRow = {
   error: string | null
 }
 
-export default function Activity({ refresh }: { refresh: number }) {
+export default function Activity({ refresh, canAudit }: { refresh: number; canAudit: boolean }) {
   const [view, setView] = useState('imports')
   const [revision, setRevision] = useState(0)
   const page = usePage<EventRow>('/api/' + view, refresh + revision)
@@ -35,19 +36,20 @@ export default function Activity({ refresh }: { refresh: number }) {
           page.reset()
         }}>
           <option value="imports">Import History</option>
-          <option value="audit">Audit Log</option>
+          {canAudit && <option value="audit">Audit Log</option>}
           {!isDemo && <option value="jobs">Automation</option>}
         </select>
       </div>
       <div className="table-container">
         <table>
           <thead><tr>
-            <th>Time</th><th>Action</th><th>File or event</th><th>Outcome</th><th>Details</th>
+            <th>Time</th><th>Action</th>{!isDemo && <th>Actor</th>}<th>File or event</th><th>Outcome</th><th>Details</th>
           </tr></thead>
           <tbody>{page.rows.map(row => (
             <tr key={row.id}>
               <td>{new Date(row.created_at).toLocaleString()}</td>
               <td>{row.action} · {row.channel.toUpperCase()}</td>
+              {!isDemo && <td>{row.actor ?? '—'}</td>}
               <td>{row.filename}</td>
               <td><span className={'status ' + (row.error || row.action === 'quality' ? 'invalid' : 'valid')}>
                 {row.action === 'quality' ? 'Alert' : row.outcome}
@@ -65,6 +67,7 @@ export default function Activity({ refresh }: { refresh: number }) {
 
 function details(row: EventRow) {
   if (row.error) return row.error
+  if (row.channel === 'account') return 'Completed'
   switch (row.action) {
     case 'backup': return 'Backup verified'
     case 'email': return 'Alert sent'

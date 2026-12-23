@@ -3,20 +3,36 @@ import { useEffect, useState } from 'react'
 import App from './App'
 import { request, setToken } from './api'
 
+export type Identity = { username: string; role: 'admin' | 'analyst' | 'viewer' }
+
 export default function Access() {
-  const [state, setState] = useState<'checking' | 'login' | 'demo' | 'active'>('checking')
+  const [state, setState] = useState<'checking' | 'login' | 'local' | 'active'>('checking')
+  const [named, setNamed] = useState(false)
+  const [person, setPerson] = useState<Identity>()
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    const signOut = () => setState('login')
+    const signOut = () => {
+      setPerson(undefined)
+      setState('login')
+      setError('Your session ended. Sign in again.')
+    }
     window.addEventListener('lab-sign-out', signOut)
-    request('/api/session', { signal: controller.signal }).then(response => {
+    async function check() {
+      const options = { signal: controller.signal }
+      const config = await request('/api/auth/mode', options)
+      if (!config.ok) throw new Error()
+      const { accounts } = await config.json()
+      const response = accounts ? null : await request('/api/session', options)
       if (controller.signal.aborted) return
-      if (response.status === 401) setState('login')
-      else if (response.ok) setState('demo')
+      setNamed(accounts)
+      if (accounts || response?.status === 401) setState('login')
+      else if (response?.ok) setState('local')
       else throw new Error()
-    }).catch(() => {
+    }
+    check().catch(() => {
       if (!controller.signal.aborted) setError('API unavailable. Refresh to retry.')
     })
     return () => {
@@ -25,11 +41,21 @@ export default function Access() {
     }
   }, [])
 
-  if (state === 'active' || state === 'demo') {
-    return <App onLogout={state === 'active' ? () => {
+  async function logout() {
+    setError('')
+    try {
+      if (named && !(await request('/api/auth/logout', { method: 'POST' })).ok) throw new Error()
+    } catch {
+      setError('Signed out locally. Server sign-out could not be confirmed.')
+    } finally {
       setToken('')
+      setPerson(undefined)
       setState('login')
-    } : undefined} />
+    }
+  }
+
+  if (state === 'active' || state === 'local') {
+    return <App identity={person} onLogout={state === 'active' ? logout : undefined} />
   }
 
   return (
@@ -43,24 +69,41 @@ export default function Access() {
         {state === 'login' && (
           <form onSubmit={async event => {
             event.preventDefault()
-            const form = event.currentTarget
-            const token = String(new FormData(form).get('token')).trim()
+            const fields = new FormData(event.currentTarget)
+            setBusy(true)
             setError('')
             try {
-              const response = await request('/api/session', {
-                headers: { Authorization: 'Bearer ' + token },
-              })
+              const token = String(fields.get('token') ?? '').trim()
+              const response = named
+                ? await request('/api/auth/login', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(fields)),
+                  })
+                : await request('/api/session', { headers: { Authorization: 'Bearer ' + token } })
+              if (response.status === 429) {
+                setError('Too many attempts. Wait a minute before trying again.')
+                return
+              }
               if (!response.ok) throw new Error()
-              setToken(token)
+              if (named) {
+                const data = await response.json()
+                setToken(data.access_token)
+                setPerson({ username: data.username, role: data.role })
+              } else setToken(token)
               setState('active')
             } catch {
-              setError('Sign-in failed. Check your access token and connection.')
+              setError('Sign-in failed. Check your credentials and connection.')
+            } finally {
+              setBusy(false)
             }
           }}>
-            <label>Workspace access token
+            {named ? <>
+              <label>Username<input name="username" required autoComplete="username" /></label>
+              <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
+            </> : <label>Workspace access token
               <input name="token" type="password" required autoComplete="off" />
-            </label>
-            <button>Sign in</button>
+            </label>}
+            <button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
         )}
         {error && <p role="alert">{error}</p>}

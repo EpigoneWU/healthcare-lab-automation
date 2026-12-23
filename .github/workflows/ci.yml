@@ -50,6 +50,25 @@ jobs:
         run: |
           python3 ../scripts/package_demo.py dist/Healthcare-Lab-Demo.html
           node demo.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test administrator and viewer in Chrome
+        working-directory: .
+        run: |
+          python -m pip install -r requirements.txt
+          export LAB_JWT_SECRET="$(openssl rand -hex 32)"
+          export TEST_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export DATABASE_URL="sqlite:///$RUNNER_TEMP/browser.db"
+          echo "::add-mask::$LAB_JWT_SECRET"
+          echo "::add-mask::$TEST_ADMIN_PASSWORD"
+          cp -R frontend/dist static
+          python -c 'import os; from app.bootstrap import bootstrap; bootstrap("owner", os.environ["TEST_ADMIN_PASSWORD"])'
+          python -m uvicorn app.production:app --host 127.0.0.1 --port 18971 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:18971/ready
+          node frontend/accounts.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: healthcare-lab-demo

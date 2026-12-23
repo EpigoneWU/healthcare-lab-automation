@@ -33,7 +33,7 @@ def deployment(tmp_path):
 
     def run(code, **settings):
         env = os.environ.copy()
-        for key in ("DATABASE_URL", "LAB_ACCESS_TOKEN"):
+        for key in ("DATABASE_URL", "LAB_ACCESS_TOKEN", "LAB_JWT_SECRET"):
             env.pop(key, None)
         env.update(settings)
         return subprocess.run([sys.executable, "-c", "from app.production import app\n" + code],

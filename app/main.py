@@ -1,5 +1,10 @@
 from contextlib import asynccontextmanager
-from .auth import configured_token, require_access
+from .auth import (configured_token, require_access, router as accounts, signing_key,
+                   check_mode, analyst, audit_reader)
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import event
 from fastapi import APIRouter, FastAPI, Depends, HTTPException, Query
 from sqlalchemy import func, select, or_
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,8 +25,8 @@ from .pipeline import import_csv, record_failure
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    configured_token()
     init_db()
+    check_mode()
     yield
 
 app = FastAPI(title="Healthcare Lab Data Quality API", version="0.1.0", lifespan=lifespan,
@@ -30,8 +35,22 @@ app = FastAPI(title="Healthcare Lab Data Quality API", version="0.1.0", lifespan
 api = APIRouter(prefix="/api", dependencies=[Depends(require_access)])
 
 
-def get_db():
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # Avoid echoing passwords or other submitted input in validation failures.
+    return JSONResponse(status_code=422, content={"detail": [
+        {"loc": err["loc"] if not request.url.path.startswith(("/api/users", "/api/auth")) else ["body"],
+         "type": err["type"]} for err in exc.errors()
+    ]})
+
+
+def get_db(request: Request):
     with SessionLocal() as session:
+        @event.listens_for(session, "before_flush")
+        def attribute_activity(session, context, instances):
+            for row in session.new:
+                if isinstance(row, Activity):
+                    row.actor = getattr(request.state, "actor", None)
         yield session
 
 @app.get("/health")
@@ -85,7 +104,7 @@ def records(response: Response, status: str | None = None, limit: int = Query(10
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
 
 
-@api.post("/upload")
+@api.post("/upload", dependencies=[Depends(analyst)])
 async def upload_csv(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -163,7 +182,7 @@ async def process_upload(file: UploadFile, db: Session, filename: str):
             os.unlink(temp_path)
 
 
-@api.post("/fhir/import")
+@api.post("/fhir/import", dependencies=[Depends(analyst)])
 async def upload_fhir(file: UploadFile = File(...), db: Session = Depends(get_db)):
     name = Path((file.filename or "").replace("\\", "/")).name
     try:
@@ -184,7 +203,7 @@ async def upload_fhir(file: UploadFile = File(...), db: Session = Depends(get_db
         await file.close()
 
 
-@api.get("/fhir/export")
+@api.get("/fhir/export", dependencies=[Depends(analyst)])
 def download_fhir(db: Session = Depends(get_db)):
     name = "observations.json"
     return Response(export_fhir(db, name), media_type="application/fhir+json",
@@ -244,26 +263,26 @@ def activity_page(db, response, limit, offset, *, imports_only=False, worker_onl
     # SQLite drops timezone information on read. All writes use UTC.
     return [{"id": row.id, "created_at": (row.created_at.astimezone(timezone.utc) if row.created_at.tzinfo
                              else row.created_at.replace(tzinfo=timezone.utc)),
-             "action": row.action, "channel": row.channel, "filename": row.filename,
+             **({"actor": row.actor} if row.actor else {}), "action": row.action, "channel": row.channel, "filename": row.filename,
              "outcome": row.outcome, "imported": row.imported, "invalid": row.invalid,
              "skipped_duplicates": row.skipped_duplicates, "skipped_unsupported": row.skipped_unsupported, "exported": row.exported,
              "error": row.error} for row in rows]
 
 
-@api.get("/imports")
+@api.get("/imports", dependencies=[Depends(analyst)])
 def imports(response: Response, limit: int = Query(25, ge=1, le=500),
             offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     return activity_page(db, response, limit, offset, imports_only=True)
 
 
-@api.get("/jobs", tags=["Automation"])
+@api.get("/jobs", tags=["Automation"], dependencies=[Depends(analyst)])
 def jobs(response: Response, limit: int = Query(25, ge=1, le=500),
          offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     """Scheduled imports, quality alerts, email delivery and backup results."""
     return activity_page(db, response, limit, offset, worker_only=True)
 
 
-@api.get("/audit")
+@api.get("/audit", dependencies=[Depends(audit_reader)])
 def audit(response: Response, limit: int = Query(25, ge=1, le=500),
           offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     return activity_page(db, response, limit, offset)
@@ -276,7 +295,7 @@ def csv_cell(value: str):
     return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
 
 
-@api.get("/records/invalid.csv")
+@api.get("/records/invalid.csv", dependencies=[Depends(analyst)])
 def export_invalid(db: Session = Depends(get_db)):
     output = StringIO(newline="")
     writer = csv.writer(output)
@@ -302,8 +321,16 @@ def export_invalid(db: Session = Depends(get_db)):
 
 
 @api.get("/session")
-def session_status():
+def session_status(current=Depends(require_access)):
+    if current.user_id:
+        return {"authenticated": True, "username": current.name, "role": current.role}
     return {"authenticated": configured_token() is not None}
 
 
+@app.get("/api/auth/mode", tags=["Accounts"])
+def mode():
+    return {"accounts": signing_key() is not None}
+
+
+app.include_router(accounts)
 app.include_router(api)

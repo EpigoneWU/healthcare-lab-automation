@@ -4,7 +4,7 @@
 
 Follow a fictional lab result from a CSV row or FHIR R4 Observation through validation, duplicate detection, storage and reporting. The dashboard explains rejected values and shows how a repeated import affects the dataset.
 
-[API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
+[Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
 > **Synthetic data only.** A passing result satisfies the demonstration rules. It carries no clinical interpretation.
 
@@ -33,7 +33,7 @@ flowchart LR
         Sample["Synthetic snapshot"] --> Demo["React dashboard"]
     end
     subgraph Workspace["Workspace"]
-        UI["React dashboard"] --> API["FastAPI · token access"]
+        UI["React dashboard"] --> API["FastAPI · JWT and role checks"]
         API --> Import["CSV and FHIR R4 import"]
         CLI["Python CLI"] --> Import
         Worker["Scheduled worker"] --> Import
@@ -100,7 +100,11 @@ Expected initial sample import: **8 imported**, **5 invalid**, **0 duplicates**.
 
 ## Access and database setup
 
-SQLite remains the local demo default. With no `LAB_ACCESS_TOKEN` set, the SQLite demo allows anonymous access. Keep it on loopback. Setting the token enables sign-in. PostgreSQL requires a token for API startup. Generate it once per session and keep it out of source control.
+The [account guide](docs/accounts.md) covers the first administrator, JWT sessions, Argon2id passwords and Viewer, Analyst and Admin permissions. Named accounts disable shared-token access. No sample passwords are provided.
+
+### Legacy access for workspaces without accounts
+
+SQLite remains the local demo default. With no `LAB_ACCESS_TOKEN` set, the SQLite demo allows anonymous access. Keep it on loopback. Setting the token enables sign-in. PostgreSQL requires a shared token or account mode for API startup. Generate it once per session and keep it out of source control.
 
 ```bash
 export LAB_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
@@ -110,7 +114,7 @@ python -m app.db
 uvicorn app.main:app --host 127.0.0.1
 ```
 
-Enter the same token on the dashboard or use Swagger's Authorize button. For shell requests add `-H "Authorization: Bearer $LAB_ACCESS_TOKEN"` to curl. All routes under `/api` require it in protected mode. Health and API documentation remain public. The dashboard keeps the token in memory until sign-out or reload. Sign-out clears this browser session only. Rotate the environment value and restart the server to invalidate a shared token. Use HTTPS outside local testing ([Bearer token guidance](https://www.rfc-editor.org/rfc/rfc6750)).
+Enter the same token on the dashboard or use Swagger's Authorize button. For shell requests add `-H "Authorization: Bearer $LAB_ACCESS_TOKEN"` to curl. All data routes require authentication in protected mode. Health and API documentation remain public. The dashboard keeps the token in memory until sign-out or reload. Sign-out clears this browser session only. Rotate the environment value and restart the server to invalidate a shared token. Use HTTPS outside local testing ([Bearer token guidance](https://www.rfc-editor.org/rfc/rfc6750)).
 
 ### Optional SQLite transfer
 
@@ -153,26 +157,27 @@ Both import paths keep the first occurrence of each trimmed source ID. Missing I
 - All three list endpoints return JSON arrays and an `X-Total-Count` response header. Offset starts at zero and limit accepts 1–500.
 - **Export all invalid (CSV)** downloads `GET /api/records/invalid.csv` across all pages regardless of search or status. It includes issue codes and messages. Potential spreadsheet formulas are prefixed with an apostrophe.
 
-Restart the API or run the CLI to create the activity table alongside existing records. Earlier operations cannot be reconstructed. Use synthetic filenames because filenames are logged. The log records operations by channel, without authenticated identities or tamper protection.
+Restart the API or run the CLI to create the activity table alongside existing records. Earlier operations cannot be reconstructed. Use synthetic filenames because filenames are logged. The log includes account names for new authenticated operations and preserves historical entries without inventing identities.
 
 ## Verification
 
 Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs the backend, frontend and container jobs on pushes, pull requests and manual dispatch.
 
 ## Main tables
+- `lab_users`: case-insensitive usernames, Argon2id hashes, roles, active status and session versions.
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.
 - `activity`: import attempts and generated exports.
 - `validation_issues`: relationship to record, issue code, explanation.
 
 ## Roadmap
-- **Phase 2**: Individual user accounts and role-based permissions.
+- **Phase 2**: Multi-factor authentication and account recovery.
 - **Phase 3**: Scheduled reports and deployment monitoring.
 - **Phase 4**: Additional LOINC mappings and source-specific version handling.
 
 ## Security / privacy boundary
 - No real patient data; all IDs and observations are fictitious.
 - No clinical interpretation, medical recommendations or live alerting.
-- Development-only configuration; add per-user access controls, rate limits, backups and security review before any actual deployment.
+- Use synthetic data only. Before hosting, review access policies, centralized rate limiting, backup retention and transport security.
 
 ## Reference
 Synthea synthetic patient generator: https://github.com/synthetichealth/synthea

@@ -6,14 +6,14 @@ from pathlib import Path
 from sqlalchemy import create_engine, inspect, select, text
 
 from .db import engine, upgrade
-from .models import Activity, LabRecord, ValidationIssue
+from .models import Activity, LabRecord, ValidationIssue, User
 
 
 def copy_sqlite(path: Path, target):
     if target.dialect.name != "postgresql":
         raise ValueError("Set DATABASE_URL to an empty PostgreSQL database.")
     source = create_engine(f"sqlite:///{path.resolve().as_uri()}?mode=ro&uri=true")
-    tables = [model.__table__ for model in (LabRecord, ValidationIssue, Activity)]
+    tables = [model.__table__ for model in (LabRecord, ValidationIssue, Activity, User)]
     counts = {}
     try:
         with source.connect() as src:
@@ -23,7 +23,7 @@ def copy_sqlite(path: Path, target):
                 raise ValueError("Expected a lab database.")
             upgrade(target)
             with target.begin() as dst:
-                dst.execute(text("LOCK TABLE lab_records, validation_issues, activity IN EXCLUSIVE MODE"))
+                dst.execute(text("LOCK TABLE lab_records, validation_issues, activity, lab_users IN EXCLUSIVE MODE"))
                 for table in tables:
                     if dst.execute(select(table.c.id).limit(1)).first():
                         raise ValueError("Target contains data. Copy cancelled.")
@@ -37,6 +37,8 @@ def copy_sqlite(path: Path, target):
                     for batch in src.execute(select(*columns)).mappings().partitions(500):
                         rows = [dict(row) for row in batch]
                         for row in rows:
+                            if table.name == "lab_users":
+                                row["version"] += 1
                             for field in ("imported_at", "created_at"):
                                 if field in row and row[field].tzinfo is None:
                                     row[field] = row[field].replace(tzinfo=timezone.utc)

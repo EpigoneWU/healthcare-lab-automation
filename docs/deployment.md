@@ -2,6 +2,8 @@
 
 ## Docker Compose
 
+The following example uses a shared token. For individual JWT sessions and role checks follow the [named account setup](accounts.md).
+
 Install Docker with Compose v2 supporting `--wait`. From the repository root, create a private `.env` once. The command refuses to overwrite an existing file.
 
 ```bash

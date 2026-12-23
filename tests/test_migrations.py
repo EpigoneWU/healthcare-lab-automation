@@ -16,7 +16,7 @@ def test_sqlite_upgrade(tmp_path):
     db.upgrade(engine)
     db.upgrade(engine)
     assert set(inspect(engine).get_table_names()) == {
-        "alembic_version", "activity", "lab_records", "validation_issues"
+        "alembic_version", "activity", "lab_users", "lab_records", "validation_issues"
     }
     with pytest.raises(ValueError, match="PostgreSQL"):
         copy_sqlite(tmp_path / "demo.db", engine)
@@ -53,7 +53,7 @@ def test_postgres_copy_and_api(postgres, monkeypatch, tmp_path):
         import_csv(csv, session)
     source.dispose()
     before = path.read_bytes()
-    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1}
+    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0}
     with pytest.raises(ValueError, match="contains data"):
         copy_sqlite(path, postgres)
     assert path.read_bytes() == before
@@ -107,3 +107,29 @@ def test_upgrade_from_sprint_four(tmp_path):
         assert old.fhir_meta is None and old.result_raw == "95"
         assert session.get(Activity, 1).skipped_unsupported == 0
     engine.dispose()
+
+
+def test_named_account_transfer(postgres, tmp_path, monkeypatch):
+    import secrets
+    from app.bootstrap import bootstrap
+
+    path = tmp_path / "named.db"
+    source = create_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(db, "engine", source)
+    monkeypatch.setenv("LAB_JWT_SECRET", secrets.token_hex(32))
+    password = secrets.token_urlsafe(24)
+    credentials = {"username": "owner", "password": password}
+    bootstrap("owner", password)
+    with TestClient(main.app) as client:
+        old = client.post("/api/auth/login", json=credentials).json()["access_token"]
+    source.dispose()
+    assert copy_sqlite(path, postgres)["lab_users"] == 1
+    monkeypatch.setattr(db, "engine", postgres)
+    monkeypatch.setattr(main, "SessionLocal", sessionmaker(postgres, autoflush=False))
+    with TestClient(main.app) as client:
+        assert client.get("/api/users", headers={"Authorization": "Bearer " + old}).status_code == 401
+        token = client.post("/api/auth/login", json=credentials).json()["access_token"]
+        client.headers["Authorization"] = "Bearer " + token
+        assert client.get("/api/users").json()[0]["username"] == "owner"
+        assert client.post("/api/users", json={**credentials, "username": "member", "role": "viewer"}).status_code == 201
+        assert client.patch("/api/users/2", json={"active": False}).status_code == 200

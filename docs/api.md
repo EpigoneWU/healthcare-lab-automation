@@ -5,6 +5,12 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) on a running local server or fetch
 | Method | Path | Response |
 | --- | --- | --- |
 | GET | `/health` · `/ready` | Process status and database readiness respectively |
+| GET | `/api/auth/mode` | Public flag indicating whether to show the username form |
+| POST | `/api/auth/login` | JSON username and password, returns a 30-minute bearer token |
+| POST | `/api/auth/logout` | Revoke all sessions of the current named account |
+| POST | `/api/auth/password` | Current and new passwords using `current_password` and `new_password` |
+| GET / POST | `/api/users` | Admin list or create with username, password and role |
+| PATCH | `/api/users/{id}` | Admin update of role, active flag or password |
 | GET | `/api/session` | Whether the current request is authenticated |
 | GET | `/api/summary` | Counts and validation pass percentage, null for an empty database |
 | GET | `/api/analytics` | Status, issue and test distributions |
@@ -15,6 +21,8 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) on a running local server or fetch
 | GET | `/api/fhir/export` | Valid observations in an R4 collection Bundle |
 | GET | `/api/jobs` | Scheduled imports, quality alerts, backups and mail outcomes, newest first |
 | GET | `/api/imports` · `/api/audit` | Import history and activity including exports respectively |
+
+See [workspace accounts](accounts.md) for role requirements. Send the issued access token as a Bearer credential. Never send the signing key. A denied role returns 403, a conflicting username or protected self-edit returns 409 and a throttled login returns 429.
 
 ## Trace an import
 

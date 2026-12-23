@@ -1,3 +1,6 @@
+import Password from './Password'
+import Accounts from './Accounts'
+import type { Identity } from './Access'
 import { isDemo } from './demo'
 import { FlaskConical, RefreshCw, Layers, CircleCheck, TriangleAlert, Gauge, ArrowRight } from 'lucide-react'
 import { request } from './api'
@@ -65,7 +68,9 @@ async function fetchDashboard() {
   return { summaryData, analyticsData }
 }
 
-function App({ onLogout }: { onLogout?: () => void }) {
+function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identity }) {
+  const viewer = identity?.role === 'viewer'
+  const canWrite = !isDemo && !viewer
   const [summary, setSummary] = useState<Summary | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [exporting, setExporting] = useState(false)
@@ -176,7 +181,9 @@ function App({ onLogout }: { onLogout?: () => void }) {
       <nav className="mast" aria-label="Dashboard navigation">
         <div className="wordmark"><FlaskConical size={22} /> Healthcare Lab</div>
         <a href="#records">Records</a>
-        <a href="#activity">Activity</a>
+        {!viewer && <a href="#activity">Activity</a>}
+        {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
+        {identity && <span>{identity.username} · {identity.role}</span>}
         {!isDemo && <a href="?demo=1">View demo</a>}
         {isDemo && window.location.protocol !== 'file:' && <a href="./">Exit demo</a>}
         {onLogout && <button onClick={onLogout}>Sign out</button>}
@@ -202,7 +209,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
 
       {error && <p className="error">{error}</p>}
 
-      {!isDemo && <section className="upload-panel">
+      {canWrite && <section className="upload-panel">
         <div>
           <h2>Upload Laboratory Data</h2>
           <p>
@@ -303,10 +310,10 @@ function App({ onLogout }: { onLogout?: () => void }) {
               <option value="valid">Valid</option>
               <option value="invalid">Invalid</option>
             </select>
-            {!isDemo && <button onClick={() => exportRecords(true)} disabled={exporting || !summary?.valid_records}>
+            {canWrite && <button onClick={() => exportRecords(true)} disabled={exporting || !summary?.valid_records}>
               Export valid (FHIR)
             </button>}
-            {!isDemo && <button onClick={() => exportRecords(false)} disabled={exporting || !summary?.invalid_records}>
+            {canWrite && <button onClick={() => exportRecords(false)} disabled={exporting || !summary?.invalid_records}>
               Export all invalid (CSV)
             </button>}
           </div>
@@ -367,7 +374,9 @@ function App({ onLogout }: { onLogout?: () => void }) {
         </div>
         {page.pager}
       </section>
-      <div id="activity"><Activity refresh={refresh} /></div>
+      {!viewer && <div id="activity"><Activity refresh={refresh} canAudit={identity?.role !== 'analyst'} /></div>}
+      {identity?.role === 'admin' && <Accounts username={identity.username} />}
+      {identity && <Password />}
     </main>
   )
 }

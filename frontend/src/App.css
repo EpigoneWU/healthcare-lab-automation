@@ -429,3 +429,14 @@ button:hover:not(:disabled), .demo-link:hover { background: #065e58; }
   .controls { width: 100%; }
   .controls input { min-width: 0; }
 }
+
+.accounts { margin-top: 24px; scroll-margin-top: 16px; }
+.accounts form, .account-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.accounts input { max-width: 100%; }
+.accounts p { color: #526878; line-height: 1.5; }
+.accounts h2 { margin: 0; font-size: 19px; }
+.account-row { justify-content: space-between; padding: 14px 0; border-top: 1px solid #dfe7ec; }
+.account-row strong, .mast span { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .accounts form { width: 100%; flex-direction: column; align-items: stretch; }
+}
