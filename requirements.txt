@@ -7,3 +7,4 @@ httpx>=0.27,<1
 python-multipart>=0.0.20,<1
 alembic>=1.14,<2
 psycopg[binary]>=3.2,<4
+simplejson>=3.20,<4

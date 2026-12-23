@@ -20,3 +20,7 @@ curl -fsS "${auth[@]}" "$base/api/summary" |
   python3 -c 'import json,sys; r=json.load(sys.stdin); assert (r["total_records"],r["invalid_records"]) == (8,5)'
 curl -fsS "${auth[@]}" -F file=@data/synthetic_lab_results.csv "$base/api/upload" |
   python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["skipped_duplicates"] == 8'
+curl -fsS "${auth[@]}" -F file=@data/synthetic_observations.json "$base/api/fhir/import" |
+  python3 -c 'import json,sys; r=json.load(sys.stdin); assert (r["imported"],r["invalid"]) == (2,0)'
+curl -fsS "${auth[@]}" "$base/api/fhir/export" |
+  python3 -c 'import json,sys; b=json.load(sys.stdin); assert b["resourceType"]=="Bundle" and len(b["entry"])==5'

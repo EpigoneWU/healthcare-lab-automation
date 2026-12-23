@@ -15,6 +15,7 @@ from fastapi import File, UploadFile, Response
 from datetime import timezone
 from io import StringIO
 import re
+from .fhir import import_fhir, export_fhir
 from .pipeline import import_csv, record_failure
 
 @asynccontextmanager
@@ -73,7 +74,7 @@ def records(response: Response, status: str | None = None, limit: int = Query(10
     if search.strip():
         stmt = stmt.where(or_(*(field.icontains(search.strip(), autoescape=True)
                                 for field in (LabRecord.source_id, LabRecord.patient_id, LabRecord.test_code))))
-    return [{"id": x.id, "source_id": x.source_id, "patient_id": x.patient_id,
+    return [{"format": "FHIR" if x.fhir_meta else "CSV", "id": x.id, "source_id": x.source_id, "patient_id": x.patient_id,
              "test_code": x.test_code, "result": x.result_raw, "unit": x.unit,
              "status": x.status,
              "issues": [{"code": i.code, "message": i.message} for i in x.issues]}
@@ -161,6 +162,36 @@ async def process_upload(file: UploadFile, db: Session, filename: str):
         if temp_path is not None:
             os.unlink(temp_path)
 
+
+@api.post("/fhir/import")
+async def upload_fhir(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    name = Path((file.filename or "").replace("\\", "/")).name
+    try:
+        if not name.lower().endswith(".json"):
+            raise ValueError("Expected a JSON file")
+        content = await file.read(MAX_UPLOAD_SIZE + 1)
+        if len(content) > MAX_UPLOAD_SIZE:
+            raise HTTPException(413, "JSON exceeds 5 MiB")
+        result = import_fhir(content, db, name)
+        return {"filename": name, "message": "FHIR processed successfully", **result}
+    except ValueError as exc:
+        record_failure(db, name, "fhir", str(exc))
+        raise HTTPException(400, str(exc)) from exc
+    except HTTPException as exc:
+        record_failure(db, name, "fhir", str(exc.detail))
+        raise
+    finally:
+        await file.close()
+
+
+@api.get("/fhir/export")
+def download_fhir(db: Session = Depends(get_db)):
+    name = "observations.json"
+    return Response(export_fhir(db, name), media_type="application/fhir+json",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"',
+                             "Cache-Control": "no-store"})
+
+
 @api.get("/analytics")
 def analytics(db: Session = Depends(get_db)):
     status_rows = db.execute(
@@ -213,7 +244,7 @@ def activity_page(db, response, limit, offset, *, imports_only=False):
                              else row.created_at.replace(tzinfo=timezone.utc)),
              "action": row.action, "channel": row.channel, "filename": row.filename,
              "outcome": row.outcome, "imported": row.imported, "invalid": row.invalid,
-             "skipped_duplicates": row.skipped_duplicates, "exported": row.exported,
+             "skipped_duplicates": row.skipped_duplicates, "skipped_unsupported": row.skipped_unsupported, "exported": row.exported,
              "error": row.error} for row in rows]
 
 

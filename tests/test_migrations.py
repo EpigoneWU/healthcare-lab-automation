@@ -73,3 +73,37 @@ def test_postgres_copy_and_api(postgres, monkeypatch, tmp_path):
         assert client.get("/api/records?search=p2").json()[0]["id"] == 2
         assert len(client.get("/api/imports").json()) == 2
         assert client.get("/api/records/invalid.csv").text.count("INVALID_RESULT") == 2
+        from pathlib import Path
+        payload = Path("data/synthetic_observations.json").read_bytes()
+        response = client.post("/api/fhir/import", files={"file": ("labs.json", payload)})
+        assert response.json()["imported"] == 2
+        assert len(client.get("/api/fhir/export").json()["entry"]) == 2
+
+def test_upgrade_from_sprint_four(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+    from app.models import Activity, LabRecord
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    cfg = Config()
+    cfg.set_main_option("script_location", "app/migrations")
+    with engine.begin() as connection:
+        cfg.attributes["connection"] = connection
+        command.upgrade(cfg, "001")
+        connection.execute(text("""
+            INSERT INTO lab_records
+            (source_id,patient_id,test_code,result_raw,unit,status,imported_at)
+            VALUES ('S1','P1','GLUCOSE','95','mg/dL','valid',CURRENT_TIMESTAMP)
+        """))
+        connection.execute(text("""
+            INSERT INTO activity
+            (created_at,action,channel,filename,outcome,imported,invalid,skipped_duplicates,exported)
+            VALUES (CURRENT_TIMESTAMP,'import','api','old.csv','success',1,0,0,0)
+        """))
+    db.upgrade(engine)
+    db.upgrade(engine)
+    with Session(engine) as session:
+        old = session.get(LabRecord, 1)
+        assert old.fhir_meta is None and old.result_raw == "95"
+        assert session.get(Activity, 1).skipped_unsupported == 0
+    engine.dispose()

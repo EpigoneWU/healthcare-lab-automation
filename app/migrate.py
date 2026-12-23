@@ -31,7 +31,10 @@ def copy_sqlite(path: Path, target):
                     if table.name not in existing:
                         continue
                     counts[table.name] = 0
-                    for batch in src.execute(select(table)).mappings().partitions(500):
+                    # Older snapshots omit optional fields added after the baseline.
+                    available = {c["name"] for c in inspect(src).get_columns(table.name)}
+                    columns = [c for c in table.c if c.name in available]
+                    for batch in src.execute(select(*columns)).mappings().partitions(500):
                         rows = [dict(row) for row in batch]
                         for row in rows:
                             for field in ("imported_at", "created_at"):

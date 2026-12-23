@@ -2,7 +2,7 @@ import { request } from './api'
 import Activity from './Activity'
 import { usePage } from './usePage'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import Analytics from './Analytics'
 import type { AnalyticsData } from './Analytics'
@@ -22,6 +22,7 @@ type ValidationIssue = {
 
 type LabRecord = {
   id: number
+  format: string
   source_id: string
   patient_id: string
   test_code: string
@@ -36,6 +37,7 @@ type UploadResult = {
   filename: string
   imported: number
   invalid: number
+  skipped_unsupported?: number
   skipped_duplicates: number
 }
 
@@ -70,6 +72,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null)
@@ -106,7 +109,8 @@ function App({ onLogout }: { onLogout?: () => void }) {
       const formData = new FormData()
       formData.append('file', selectedFile)
 
-      const response = await request('/api/upload', {
+      const isFhir = selectedFile.name.toLowerCase().endsWith('.json')
+      const response = await request(isFhir ? '/api/fhir/import' : '/api/upload', {
         method: 'POST',
         body: formData,
       })
@@ -117,12 +121,13 @@ function App({ onLogout }: { onLogout?: () => void }) {
           throw new Error(
             typeof result.detail === 'string'
               ? result.detail
-              : 'CSV upload failed'
+              : 'Upload failed'
           )
         }
 
         setUploadResult(result as UploadResult)
         setSelectedFile(null)
+        if (fileInput.current) fileInput.current.value = ''
 
         // Reload summary and records from FastAPI
         await refreshData()
@@ -145,15 +150,15 @@ function App({ onLogout }: { onLogout?: () => void }) {
   if (filter !== 'all') params.set('status', filter)
   const page = usePage<LabRecord>('/api/records?' + params, refresh)
 
-  async function exportInvalid() {
+  async function exportRecords(fhir: boolean) {
     setExporting(true)
     setExportError(false)
     try {
-      const response = await request('/api/records/invalid.csv')
+      const response = await request(fhir ? '/api/fhir/export' : '/api/records/invalid.csv')
       if (!response.ok) throw new Error()
       const link = document.createElement('a')
       link.href = URL.createObjectURL(await response.blob())
-      link.download = 'invalid-records.csv'
+      link.download = fhir ? 'observations.json' : 'invalid-records.csv'
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 1000)
       setRefresh(value => value + 1)
@@ -185,15 +190,16 @@ function App({ onLogout }: { onLogout?: () => void }) {
         <div>
           <h2>Upload Laboratory Data</h2>
           <p>
-            Upload a synthetic CSV file to automatically validate
-            and import laboratory records.
+            Upload synthetic CSV or FHIR R4 JSON (Observation or Bundle, up to 5 MiB).
           </p>
         </div>
 
         <div className="upload-controls">
           <input
+            ref={fileInput}
             type="file"
-            accept=".csv,text/csv"
+            disabled={uploading}
+            accept=".csv,.json,text/csv,application/json,application/fhir+json"
             onChange={(event) => {
               setSelectedFile(event.target.files?.[0] ?? null)
               setUploadResult(null)
@@ -218,6 +224,9 @@ function App({ onLogout }: { onLogout?: () => void }) {
           <div className="upload-result">
             <strong>{uploadResult.message}</strong>
             <p>File: {uploadResult.filename}</p>
+            {uploadResult.skipped_unsupported !== undefined && (
+              <p>Skipped unsupported resources: {uploadResult.skipped_unsupported}</p>
+            )}
             <p>Imported: {uploadResult.imported}</p>
             <p>Invalid: {uploadResult.invalid}</p>
             <p>
@@ -278,8 +287,11 @@ function App({ onLogout }: { onLogout?: () => void }) {
               <option value="valid">Valid</option>
               <option value="invalid">Invalid</option>
             </select>
-            <button onClick={exportInvalid} disabled={exporting || !summary?.invalid_records}>
-              {exporting ? 'Exporting…' : 'Export all invalid (CSV)'}
+            <button onClick={() => exportRecords(true)} disabled={exporting || !summary?.valid_records}>
+              Export valid (FHIR)
+            </button>
+            <button onClick={() => exportRecords(false)} disabled={exporting || !summary?.invalid_records}>
+              Export all invalid (CSV)
             </button>
           </div>
         </div>
@@ -289,6 +301,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
           <table>
             <thead>
               <tr>
+                <th>Format</th>
                 <th>Source ID</th>
                 <th>Patient ID</th>
                 <th>Test</th>
@@ -302,6 +315,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
             <tbody>
               {page.rows.map((record) => (
                 <tr key={record.id}>
+                  <td>{record.format}</td>
                   <td>{record.source_id}</td>
                   <td>{record.patient_id}</td>
                   <td>{record.test_code}</td>
@@ -330,7 +344,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
           {!loading && !error && page.ready && page.rows.length === 0 && (
             <p className="empty">
               {summary?.total_records === 0
-                ? 'No records yet. Upload a synthetic CSV to get started.'
+                ? 'No records yet. Upload a synthetic CSV or FHIR JSON file to get started.'
                 : 'No matching records found.'}
             </p>
           )}

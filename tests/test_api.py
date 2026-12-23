@@ -191,3 +191,79 @@ def test_reject_empty_token(monkeypatch):
     monkeypatch.setenv("LAB_ACCESS_TOKEN", "")
     with pytest.raises(RuntimeError, match="LAB_ACCESS_TOKEN"):
         main.configured_token()
+
+
+def fhir_sample():
+    import json
+    from pathlib import Path
+    return json.loads(Path("data/synthetic_observations.json").read_text())
+
+
+def send_fhir(client, value):
+    import json
+    payload = value if isinstance(value, bytes) else json.dumps(value).encode()
+    return client.post("/api/fhir/import", files={"file": ("demo.json", payload, "application/fhir+json")})
+
+
+def test_synthea_mixed_bundle(client):
+    bundle = fhir_sample()
+    bundle["type"] = "transaction"
+    bundle["entry"].append({"resource": {"resourceType": "Patient", "id": "demo"}})
+    obs = bundle["entry"][0]["resource"]
+    obs["subject"]["reference"] = "urn:uuid:92fb7efc-5cfd-f8d3-927b-42f8ee099531"
+    obs["status"] = "preliminary"
+    result = send_fhir(client, bundle).json()
+    assert result["imported"] == 2 and result["skipped_unsupported"] == 1
+    assert send_fhir(client, bundle).json()["skipped_duplicates"] == 2
+    rows = client.get("/api/records").json()
+    assert [r["test_code"] for r in rows] == ["HEMOGLOBIN", "GLUCOSE"]
+    assert rows[0]["format"] == "FHIR"
+    assert rows[0]["patient_id"] == obs["subject"]["reference"][9:]
+    assert client.get("/api/imports").json()[0]["skipped_unsupported"] == 1
+    response = client.get("/api/fhir/export")
+    assert response.headers["content-type"].startswith("application/fhir+json")
+    entry = response.json()["entry"][0]["resource"]
+    for key in ("id", "status", "effectiveDateTime", "valueQuantity", "code"):
+        assert entry[key] == obs[key]
+    assert client.get("/api/audit").json()[0]["exported"] == 2
+    assert send_fhir(client, response.json()).json()["skipped_duplicates"] == 2
+
+
+def test_fhir_csv_round_trip_and_invalid_exclusion(client):
+    upload(client, HEADER + b"synthetic-2,P1,GLUCOSE,95.500,mg/dL\nB,P2,GLUCOSE,-1,mg/dL\n")
+    obs = fhir_sample()["entry"][1]["resource"]
+    obs["code"]["coding"][0]["code"] = "2345-7"
+    assert send_fhir(client, obs).json()["imported"] == 1
+    obs["id"] = "invalid"
+    obs["valueQuantity"]["code"] = "mmol/L"
+    assert send_fhir(client, obs).json()["invalid"] == 1
+    response = client.get("/api/fhir/export")
+    assert "95.500" in response.text
+    bundle = response.json()
+    assert len(bundle["entry"]) == 2
+    assert bundle["entry"][1]["resource"]["code"]["coding"][0]["code"] == "2345-7"
+    assert send_fhir(client, bundle).json()["skipped_duplicates"] == 2
+
+
+@pytest.mark.parametrize("change", [
+    {"id": "not valid"}, {"status": "no"}, {"subject": {"reference": "Practitioner/X"}},
+    {"valueQuantity": {"value": True}}, {"valueQuantity": {"value": "95"}},
+    {"code": {}}, {"effectiveDateTime": "2026-02-31"}, {"valueString": "bad"},
+])
+def test_fhir_rollback(client, change):
+    doc = fhir_sample()
+    doc["entry"][1]["resource"].update(change)
+    assert send_fhir(client, doc).status_code == 400
+    assert client.get("/api/records").json() == []
+    audit = client.get("/api/audit").json()
+    assert len(audit) == 1 and audit[0]["outcome"] == "failed"
+
+
+def test_fhir_errors_and_auth(client, monkeypatch):
+    assert client.get("/api/fhir/export").json() == {"resourceType": "Bundle", "type": "collection"}
+    for bad in (b"{", b"\xff", b"[]", {"resourceType": "Patient"}):
+        assert send_fhir(client, bad).status_code == 400
+    assert send_fhir(client, b"x" * (main.MAX_UPLOAD_SIZE + 1)).status_code == 413
+    monkeypatch.setenv("LAB_ACCESS_TOKEN", "z" * 40)
+    assert send_fhir(client, fhir_sample()).status_code == 401
+    assert client.get("/api/fhir/export").status_code == 401

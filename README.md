@@ -3,6 +3,7 @@
 A portfolio project demonstrating ETL, validation, SQL persistence, REST APIs and CI for **synthetic** healthcare lab data. Not for medical use or clinical decision support.
 
 ## Features
+- Imports synthetic FHIR R4 Observations and Synthea Bundles, maps three LOINC codes and exports valid records. See the [FHIR guide and sample](docs/fhir.md).
 - Imports a CSV of **entirely fictional** records into SQLite or PostgreSQL via the CLI or the React dashboard
 - Validates required fields, demo test codes, units and numeric format
 - Preserves invalid rows with explainable validation issues for auditability
@@ -71,7 +72,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. It proxies API requests to port 8000. Skip the initial CLI import to try the empty state with a fresh database. The summary returns zero counts and a null pass rate, shown as **—**. Upload a CSV to populate the charts. Search and status filters apply across the entire database. The dashboard displays 25 rows per page. Summary cards and charts always cover all records.
+Open the URL printed by Vite. It proxies API requests to port 8000. Skip the initial CLI import to try the empty state with a fresh database. The summary returns zero counts and a null pass rate, shown as **—**. Upload a CSV or FHIR JSON file to populate the charts. Search and status filters apply across the entire database. The dashboard displays 25 rows per page. Summary cards and charts always cover all records.
 
 ```bash
 curl -F 'file=@data/synthetic_lab_results.csv' http://127.0.0.1:8000/api/upload
@@ -104,7 +105,7 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 ## Roadmap
 - **Phase 2**: Individual user accounts, import jobs and scheduled execution.
 - **Phase 3**: Scheduled reports and deployment monitoring.
-- **Phase 4**: FHIR R4 Observation ingestion from synthetic Synthea datasets, mapping and data provenance.
+- **Phase 4**: Additional LOINC mappings and source-specific version handling.
 
 ## Security / privacy boundary
 - No real patient data; all IDs and observations are fictitious.

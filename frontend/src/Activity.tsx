@@ -11,6 +11,7 @@ type EventRow = {
   imported: number
   invalid: number
   skipped_duplicates: number
+  skipped_unsupported: number
   exported: number
   error: string | null
 }
@@ -46,7 +47,7 @@ export default function Activity({ refresh }: { refresh: number }) {
               <td><span className={'status ' + (row.error ? 'invalid' : 'valid')}>{row.outcome}</span></td>
               <td>{row.error || (row.action === 'export'
                 ? `${row.exported} exported`
-                : `${row.imported} imported · ${row.invalid} invalid · ${row.skipped_duplicates} skipped`)}</td>
+                : `${row.imported} imported · ${row.invalid} invalid · ${row.skipped_duplicates} duplicates${row.skipped_unsupported ? " · " + row.skipped_unsupported + " unsupported" : ""}`)}</td>
             </tr>
           ))}</tbody>
         </table>

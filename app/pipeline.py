@@ -28,18 +28,7 @@ def import_csv(path: str | Path, session: Session, *, upload_name: str | None = 
                     digest = hashlib.sha256(payload).hexdigest()[:48]
                     missing_counts[digest] += 1
                     source_id = f"missing-id:{digest}:{missing_counts[digest]}"
-                if session.scalar(select(LabRecord.id).where(LabRecord.source_id == source_id)) is not None:
-                    summary["skipped_duplicates"] += 1
-                    continue
-                issues = validate(row)
-                record = LabRecord(source_id=source_id, patient_id=row["patient_id"],
-                                   test_code=row["test_code"], result_raw=row["result"],
-                                   unit=row["unit"], status="invalid" if issues else "valid")
-                record.issues = [ValidationIssue(code=i.code, message=i.message) for i in issues]
-                session.add(record)
-                session.flush()
-                summary["imported"] += 1
-                summary["invalid"] += bool(issues)
+                save_record(session, row, source_id, summary)
             session.add(Activity(action="import", channel="api" if upload_name else "cli",
                                  filename=upload_name or Path(path).name,
                                  outcome="success", **summary))
@@ -51,3 +40,18 @@ def record_failure(session: Session, filename: str, channel: str, error: str):
     with session.begin():
         session.add(Activity(action="import", channel=channel, filename=filename,
                              outcome="failed", error=error))
+
+
+def save_record(session, row, source_id, summary, *, fhir_meta=None):
+    if session.scalar(select(LabRecord.id).where(LabRecord.source_id == source_id)) is not None:
+        summary["skipped_duplicates"] += 1
+        return
+    issues = validate(row)
+    record = LabRecord(fhir_meta=fhir_meta, source_id=source_id, patient_id=row["patient_id"],
+                       test_code=row["test_code"], result_raw=row["result"],
+                       unit=row["unit"], status="invalid" if issues else "valid")
+    record.issues = [ValidationIssue(code=i.code, message=i.message) for i in issues]
+    session.add(record)
+    session.flush()
+    summary["imported"] += 1
+    summary["invalid"] += bool(issues)

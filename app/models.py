@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
 
@@ -16,6 +16,7 @@ class LabRecord(Base):
     result_raw: Mapped[str] = mapped_column(Text)
     unit: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(12), default="valid")
+    fhir_meta: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     issues: Mapped[list["ValidationIssue"]] = relationship(back_populates="record", cascade="all, delete-orphan")
 
@@ -39,5 +40,6 @@ class Activity(Base):
     imported: Mapped[int] = mapped_column(default=0)
     invalid: Mapped[int] = mapped_column(default=0)
     skipped_duplicates: Mapped[int] = mapped_column(default=0)
+    skipped_unsupported: Mapped[int] = mapped_column(default=0)
     exported: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(Text)
