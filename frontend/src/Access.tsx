@@ -1,3 +1,4 @@
+import { FlaskConical, ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import App from './App'
 import { request, setToken } from './api'
@@ -34,7 +35,10 @@ export default function Access() {
   return (
     <main className="dashboard access">
       <section className="records">
-        <h1>Healthcare Lab</h1>
+        <div className="wordmark"><FlaskConical /> Healthcare Lab</div>
+        <h1>Explore the lab dashboard</h1>
+        <p>Review synthetic results and trace validation issues without signing in.</p>
+        <a className="demo-link" href="?demo=1">Open read-only demo <ArrowRight size={18} /></a>
         {state === 'checking' && !error && <p>Checking access…</p>}
         {state === 'login' && (
           <form onSubmit={async event => {
@@ -53,7 +57,7 @@ export default function Access() {
               setError('Sign-in failed. Check your access token and connection.')
             }
           }}>
-            <label>Access token
+            <label>Workspace access token
               <input name="token" type="password" required autoComplete="off" />
             </label>
             <button>Sign in</button>

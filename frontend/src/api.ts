@@ -1,3 +1,5 @@
+import { demoResponse, isDemo } from './demo'
+
 let token = ''
 
 export function setToken(value: string) {
@@ -5,6 +7,7 @@ export function setToken(value: string) {
 }
 
 export async function request(path: string, options: RequestInit = {}) {
+  if (isDemo) return demoResponse(new URL(path, 'https://demo.invalid'), options.method)
   const url = new URL(path, window.location.origin)
   if (url.origin !== window.location.origin) throw new Error('Unexpected API origin')
   const headers = new Headers(options.headers)

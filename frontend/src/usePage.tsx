@@ -11,10 +11,10 @@ export function usePage<T>(path: string, refresh: number) {
     total: number
     error?: string
   }>()
-  const url = new URL(path, window.location.origin)
+  const url = new URL(path, 'https://local.invalid')
   url.searchParams.set('limit', String(size))
   url.searchParams.set('offset', String(offset))
-  const endpoint = url.href
+  const endpoint = url.pathname + url.search
   const key = endpoint + '#' + refresh
 
   useEffect(() => {

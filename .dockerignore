@@ -19,3 +19,4 @@
 **/node_modules
 **/.git
 data/test_upload.csv
+!frontend/src/demo.json

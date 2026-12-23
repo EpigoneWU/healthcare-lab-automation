@@ -1,3 +1,5 @@
+import { isDemo } from './demo'
+import { FlaskConical, RefreshCw, Layers, CircleCheck, TriangleAlert, Gauge, ArrowRight } from 'lucide-react'
 import { request } from './api'
 import Activity from './Activity'
 import { usePage } from './usePage'
@@ -171,22 +173,36 @@ function App({ onLogout }: { onLogout?: () => void }) {
 
   return (
     <main className="dashboard">
+      <nav className="mast" aria-label="Dashboard navigation">
+        <div className="wordmark"><FlaskConical size={22} /> Healthcare Lab</div>
+        <a href="#records">Records</a>
+        <a href="#activity">Activity</a>
+        {!isDemo && <a href="?demo=1">View demo</a>}
+        {isDemo && window.location.protocol !== 'file:' && <a href="./">Exit demo</a>}
+        {onLogout && <button onClick={onLogout}>Sign out</button>}
+      </nav>
       <header className="dashboard-header">
         <div>
-          <h1>Healthcare Data Quality Dashboard</h1>
-          <p>Automated Laboratory Data Monitoring</p>
-          <small>Synthetic data only · Not for clinical decision-making</small>
+          <div className="eyebrow">{isDemo ? 'Read-only demo' : 'Workspace'} · Synthetic data only</div>
+          <h1>Lab data quality</h1>
+          <p>Validation checks cover data format and units, not clinical interpretation.</p>
         </div>
-
-        {onLogout && <button onClick={onLogout}>Sign out</button>}
-        <button onClick={() => void refreshData()} disabled={loading}>
-          {loading ? 'Loading...' : 'Refresh Data'}
-        </button>
+        {isDemo ? (
+          <a className="demo-link" href="#records" onClick={() => {
+            page.reset()
+            setSearch('')
+            setFilter('invalid')
+          }}>Review invalid records <ArrowRight size={17} /></a>
+        ) : (
+          <button onClick={() => void refreshData()} disabled={loading}>
+            <RefreshCw size={16} /> {loading ? 'Loading...' : 'Refresh Data'}
+          </button>
+        )}
       </header>
 
       {error && <p className="error">{error}</p>}
 
-      <section className="upload-panel">
+      {!isDemo && <section className="upload-panel">
         <div>
           <h2>Upload Laboratory Data</h2>
           <p>
@@ -234,26 +250,26 @@ function App({ onLogout }: { onLogout?: () => void }) {
             </p>
           </div>
         )}
-      </section>
+      </section>}
 
       <section className="stats">
         <div className="stat-card">
-          <h3>Total Records</h3>
+          <h3>Total Records <Layers size={19} /></h3>
           <strong>{summary?.total_records ?? '—'}</strong>
         </div>
 
         <div className="stat-card">
-          <h3>Valid Records</h3>
+          <h3>Valid Records <CircleCheck size={19} /></h3>
           <strong>{summary?.valid_records ?? '—'}</strong>
         </div>
 
         <div className="stat-card">
-          <h3>Invalid Records</h3>
+          <h3>Invalid Records <TriangleAlert size={19} /></h3>
           <strong>{summary?.invalid_records ?? '—'}</strong>
         </div>
 
         <div className="stat-card">
-          <h3>Validation Pass Rate</h3>
+          <h3>Validation Pass Rate <Gauge size={19} /></h3>
           <strong>
             {summary?.data_quality_pass_rate != null ? `${summary.data_quality_pass_rate}%` : '—'}
           </strong>
@@ -262,7 +278,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
 
       {summary && summary.total_records > 0 && <Analytics data={analytics} />}
 
-      <section className="records">
+      <section className="records" id="records">
         <div className="records-header">
           <div>
             <h2>Laboratory Records</h2>
@@ -287,12 +303,12 @@ function App({ onLogout }: { onLogout?: () => void }) {
               <option value="valid">Valid</option>
               <option value="invalid">Invalid</option>
             </select>
-            <button onClick={() => exportRecords(true)} disabled={exporting || !summary?.valid_records}>
+            {!isDemo && <button onClick={() => exportRecords(true)} disabled={exporting || !summary?.valid_records}>
               Export valid (FHIR)
-            </button>
-            <button onClick={() => exportRecords(false)} disabled={exporting || !summary?.invalid_records}>
+            </button>}
+            {!isDemo && <button onClick={() => exportRecords(false)} disabled={exporting || !summary?.invalid_records}>
               Export all invalid (CSV)
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -351,7 +367,7 @@ function App({ onLogout }: { onLogout?: () => void }) {
         </div>
         {page.pager}
       </section>
-      <Activity refresh={refresh} />
+      <div id="activity"><Activity refresh={refresh} /></div>
     </main>
   )
 }

@@ -46,6 +46,18 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Test hosted and offline demo in Chrome
+        run: |
+          python3 ../scripts/package_demo.py dist/Healthcare-Lab-Demo.html
+          node demo.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: healthcare-lab-demo
+          path: |
+            frontend/dist/Healthcare-Lab-Demo.html
+            frontend/dist/desktop.png
+            frontend/dist/mobile.png
+          if-no-files-found: error
 
   container:
     runs-on: ubuntu-latest

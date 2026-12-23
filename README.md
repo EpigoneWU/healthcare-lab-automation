@@ -1,6 +1,57 @@
-# Healthcare Lab Automation & Data Quality Platform
+# Healthcare Lab Automation
 
-A portfolio project demonstrating ETL, validation, SQL persistence, REST APIs and CI for **synthetic** healthcare lab data. Not for medical use or clinical decision support.
+[![Build and test](https://github.com/EpigoneWU/healthcare-lab-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/EpigoneWU/healthcare-lab-automation/actions/workflows/ci.yml)
+
+Follow a fictional lab result from a CSV row or FHIR R4 Observation through validation, duplicate detection, storage and reporting. The dashboard explains rejected values and shows how a repeated import affects the dataset.
+
+[API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
+
+> **Synthetic data only.** A passing result satisfies the demonstration rules. It carries no clinical interpretation.
+
+## Explore the demo in one minute
+
+Open the most recent successful [CI run](https://github.com/EpigoneWU/healthcare-lab-automation/actions/workflows/ci.yml), download the **healthcare-lab-demo** artifact while signed in to GitHub, unzip it and open **Healthcare-Lab-Demo.html** in a browser. The offline file requires no server or access token. The artifact also contains desktop and mobile screenshots.
+
+Alternatively, run `npm ci && npm run dev` in `frontend/` and open [the local demo](http://localhost:5173/?demo=1). On a deployed dashboard use **View demo** or **Open read-only demo**.
+
+1. Compare **50 valid** and **10 invalid** records. The pass rate is **83.33%**.
+2. Choose **Review invalid records** and search for `LAB-0002` to see why a text value failed a numeric check.
+3. Clear the search, choose **All Records**, then search for `fhir:` to see the two imported Observations.
+4. Open **Activity**. The last upload skipped all 58 CSV rows because their source IDs already existed.
+
+The demo uses a fixed snapshot from the actual Python import and validation code. It contains no workspace records or credentials. The workspace supports authenticated imports, exports and persistent storage.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Preview["Read-only demo · browser"]
+        Sample["Synthetic snapshot"] --> Demo["React dashboard"]
+    end
+    subgraph Workspace["Workspace"]
+        UI["React dashboard"] --> API["FastAPI · token access"]
+        API --> Import["CSV and FHIR R4 import"]
+        CLI["Python CLI"] --> Import
+        Import --> Checks["Validation and duplicate checks"]
+        Checks --> DB[("SQLite or PostgreSQL")]
+        DB --> Results["Analytics, history and exports"]
+        Results --> API
+    end
+    Checks -. "synthetic build only" .-> Sample
+```
+
+## Build and verify the preview
+
+From the repository root after installing Python and frontend dependencies, run the following commands. The generator uses isolated in-memory SQLite and fixed fictional inputs.
+
+```bash
+python -m scripts.build_demo
+(cd frontend && npm run build)
+python scripts/package_demo.py frontend/dist/Healthcare-Lab-Demo.html
+(cd frontend && node demo.test.mjs)  # requires Google Chrome
+```
+
+The browser checks cover the hosted and offline versions at desktop and mobile sizes. The test fails if the demo contacts an API endpoint or exposes an upload control.
 
 ## Features
 - Imports synthetic FHIR R4 Observations and Synthea Bundles, maps three LOINC codes and exports valid records. See the [FHIR guide and sample](docs/fhir.md).
@@ -95,7 +146,7 @@ Restart the API or run the CLI to create the activity table alongside existing r
 
 ## Verification
 
-Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs both jobs on pushes, pull requests and manual dispatch.
+Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs the backend, frontend and container jobs on pushes, pull requests and manual dispatch.
 
 ## Main tables
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.

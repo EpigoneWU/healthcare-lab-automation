@@ -33,8 +33,8 @@ type Props = {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  valid: '#16a34a',
-  invalid: '#ef4444',
+  valid: '#087f78',
+  invalid: '#e87854',
 }
 
 const OTHER_COLOR = '#64748b'
@@ -56,26 +56,22 @@ export default function Analytics({ data }: Props) {
 
   return (
     <section className="analytics-panel">
-      <div className="analytics-heading">
-        <h2>Data Quality Analytics</h2>
-        <p>Automatic quality monitoring and validation insights</p>
-      </div>
-
       <div className="analytics-grid">
         <div className="chart-card">
           <h3>Validation Status</h3>
 
           {hasStatus ? (
-            <ResponsiveContainer width="100%" height={300}>
+            <ResponsiveContainer width="100%" height={202}>
               <PieChart>
                 <Pie
+                  isAnimationActive={false}
                   data={data.status_distribution}
                   dataKey="value"
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  innerRadius={65}
-                  outerRadius={100}
+                  innerRadius={56}
+                  outerRadius={76}
                 >
                   {data.status_distribution.map((item) => (
                     <Cell
@@ -101,25 +97,27 @@ export default function Analytics({ data }: Props) {
           <h3>Validation Issues by Type</h3>
 
           {hasIssues ? (
-            <ResponsiveContainer width="100%" height={300}>
+            <ResponsiveContainer width="100%" height={202}>
               <BarChart
                 data={data.issue_distribution}
                 layout="vertical"
-                margin={{ left: 20, right: 20 }}
+                margin={{ left: 0, right: 10 }}
               >
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" allowDecimals={false} />
                 <YAxis
                   type="category"
                   dataKey="code"
-                  width={120}
+                  width={112}
                   tick={{ fontSize: 11 }}
                 />
                 <Tooltip />
                 <Bar
+                  isAnimationActive={false}
+                  barSize={18}
                   dataKey="count"
                   name="Issues"
-                  fill="#2563eb"
+                  fill="#2779aa"
                   radius={[0, 5, 5, 0]}
                 />
               </BarChart>
@@ -127,6 +125,16 @@ export default function Analytics({ data }: Props) {
           ) : (
             <p className="chart-empty">No validation issues.</p>
           )}
+        </div>
+        <div className="chart-card test-mix">
+          <h3>Tests by volume</h3>
+          {data.test_distribution.map(({ test_code, count }) => (
+            <div key={test_code}>
+              <span>{test_code || 'Missing test code'}</span><strong>{count}</strong>
+              <progress aria-label={test_code || 'Missing test code'} value={count}
+                max={data.test_distribution[0].count} />
+            </div>
+          ))}
         </div>
       </div>
     </section>

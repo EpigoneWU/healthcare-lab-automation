@@ -1,0 +1,809 @@
+{
+  "summary": {
+    "total_records": 60,
+    "valid_records": 50,
+    "invalid_records": 10,
+    "validation_issues": 10,
+    "data_quality_pass_rate": 83.33
+  },
+  "analytics": {
+    "status_distribution": [
+      {
+        "name": "invalid",
+        "value": 10
+      },
+      {
+        "name": "valid",
+        "value": 50
+      }
+    ],
+    "issue_distribution": [
+      {
+        "code": "INVALID_RESULT",
+        "count": 4
+      },
+      {
+        "code": "UNIT_MISMATCH",
+        "count": 3
+      },
+      {
+        "code": "MISSING_FIELD",
+        "count": 2
+      },
+      {
+        "code": "UNKNOWN_TEST",
+        "count": 1
+      }
+    ],
+    "test_distribution": [
+      {
+        "test_code": "GLUCOSE",
+        "count": 39
+      },
+      {
+        "test_code": "HEMOGLOBIN",
+        "count": 20
+      },
+      {
+        "test_code": "OTHER",
+        "count": 1
+      }
+    ]
+  },
+  "audit": [
+    {
+      "id": 3,
+      "created_at": "2026-01-15T09:30:00Z",
+      "action": "import",
+      "channel": "api",
+      "filename": "retry.csv",
+      "outcome": "success",
+      "imported": 0,
+      "invalid": 0,
+      "skipped_duplicates": 58,
+      "skipped_unsupported": 0,
+      "exported": 0,
+      "error": null
+    },
+    {
+      "id": 2,
+      "created_at": "2026-01-15T09:20:00Z",
+      "action": "import",
+      "channel": "fhir",
+      "filename": "observations.json",
+      "outcome": "success",
+      "imported": 2,
+      "invalid": 0,
+      "skipped_duplicates": 0,
+      "skipped_unsupported": 0,
+      "exported": 0,
+      "error": null
+    },
+    {
+      "id": 1,
+      "created_at": "2026-01-15T09:10:00Z",
+      "action": "import",
+      "channel": "api",
+      "filename": "lab-batch.csv",
+      "outcome": "success",
+      "imported": 58,
+      "invalid": 10,
+      "skipped_duplicates": 0,
+      "skipped_unsupported": 0,
+      "exported": 0,
+      "error": null
+    }
+  ],
+  "records": [
+    {
+      "format": "CSV",
+      "id": 1,
+      "source_id": "LAB-0001",
+      "patient_id": "SYN-101",
+      "test_code": "GLUCOSE",
+      "result": "89",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 2,
+      "source_id": "LAB-0002",
+      "patient_id": "SYN-102",
+      "test_code": "GLUCOSE",
+      "result": "pending",
+      "unit": "mg/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "INVALID_RESULT",
+          "message": "Result is not numeric"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 3,
+      "source_id": "LAB-0003",
+      "patient_id": "SYN-103",
+      "test_code": "HEMOGLOBIN",
+      "result": "15.3",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 4,
+      "source_id": "LAB-0004",
+      "patient_id": "SYN-104",
+      "test_code": "GLUCOSE",
+      "result": "110",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 5,
+      "source_id": "LAB-0005",
+      "patient_id": "SYN-105",
+      "test_code": "GLUCOSE",
+      "result": "117",
+      "unit": "mmol/L",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "UNIT_MISMATCH",
+          "message": "Expected mg/dL for GLUCOSE"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 6,
+      "source_id": "LAB-0006",
+      "patient_id": "SYN-106",
+      "test_code": "HEMOGLOBIN",
+      "result": "14.6",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 7,
+      "source_id": "LAB-0007",
+      "patient_id": "SYN-107",
+      "test_code": "GLUCOSE",
+      "result": "90",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 8,
+      "source_id": "LAB-0008",
+      "patient_id": "SYN-108",
+      "test_code": "GLUCOSE",
+      "result": "",
+      "unit": "mg/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "MISSING_FIELD",
+          "message": "Required field missing: result"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 9,
+      "source_id": "LAB-0009",
+      "patient_id": "SYN-109",
+      "test_code": "HEMOGLOBIN",
+      "result": "13.9",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 10,
+      "source_id": "LAB-0010",
+      "patient_id": "SYN-110",
+      "test_code": "GLUCOSE",
+      "result": "111",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 11,
+      "source_id": "LAB-0011",
+      "patient_id": "SYN-111",
+      "test_code": "OTHER",
+      "result": "118",
+      "unit": "mg/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "UNKNOWN_TEST",
+          "message": "Unrecognized demo test code: OTHER"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 12,
+      "source_id": "LAB-0012",
+      "patient_id": "SYN-112",
+      "test_code": "HEMOGLOBIN",
+      "result": "12.2",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 13,
+      "source_id": "LAB-0013",
+      "patient_id": "SYN-113",
+      "test_code": "GLUCOSE",
+      "result": "91",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 14,
+      "source_id": "LAB-0014",
+      "patient_id": "SYN-114",
+      "test_code": "GLUCOSE",
+      "result": "pending",
+      "unit": "mg/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "INVALID_RESULT",
+          "message": "Result is not numeric"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 15,
+      "source_id": "LAB-0015",
+      "patient_id": "SYN-115",
+      "test_code": "HEMOGLOBIN",
+      "result": "15.5",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 16,
+      "source_id": "LAB-0016",
+      "patient_id": "SYN-116",
+      "test_code": "GLUCOSE",
+      "result": "112",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 17,
+      "source_id": "LAB-0017",
+      "patient_id": "SYN-117",
+      "test_code": "GLUCOSE",
+      "result": "119",
+      "unit": "mmol/L",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "UNIT_MISMATCH",
+          "message": "Expected mg/dL for GLUCOSE"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 18,
+      "source_id": "LAB-0018",
+      "patient_id": "SYN-118",
+      "test_code": "HEMOGLOBIN",
+      "result": "14.8",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 19,
+      "source_id": "LAB-0019",
+      "patient_id": "SYN-119",
+      "test_code": "GLUCOSE",
+      "result": "92",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 20,
+      "source_id": "LAB-0020",
+      "patient_id": "SYN-120",
+      "test_code": "GLUCOSE",
+      "result": "99",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 21,
+      "source_id": "LAB-0021",
+      "patient_id": "SYN-121",
+      "test_code": "HEMOGLOBIN",
+      "result": "13.1",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 22,
+      "source_id": "LAB-0022",
+      "patient_id": "SYN-122",
+      "test_code": "GLUCOSE",
+      "result": "113",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 23,
+      "source_id": "LAB-0023",
+      "patient_id": "SYN-123",
+      "test_code": "GLUCOSE",
+      "result": "pending",
+      "unit": "mg/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "INVALID_RESULT",
+          "message": "Result is not numeric"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 24,
+      "source_id": "LAB-0024",
+      "patient_id": "SYN-124",
+      "test_code": "HEMOGLOBIN",
+      "result": "12.4",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 25,
+      "source_id": "LAB-0025",
+      "patient_id": "SYN-125",
+      "test_code": "GLUCOSE",
+      "result": "93",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 26,
+      "source_id": "LAB-0026",
+      "patient_id": "SYN-126",
+      "test_code": "GLUCOSE",
+      "result": "100",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 27,
+      "source_id": "LAB-0027",
+      "patient_id": "SYN-127",
+      "test_code": "HEMOGLOBIN",
+      "result": "",
+      "unit": "g/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "MISSING_FIELD",
+          "message": "Required field missing: result"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 28,
+      "source_id": "LAB-0028",
+      "patient_id": "SYN-128",
+      "test_code": "GLUCOSE",
+      "result": "114",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 29,
+      "source_id": "LAB-0029",
+      "patient_id": "SYN-129",
+      "test_code": "GLUCOSE",
+      "result": "121",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 30,
+      "source_id": "LAB-0030",
+      "patient_id": "SYN-130",
+      "test_code": "HEMOGLOBIN",
+      "result": "14.0",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 31,
+      "source_id": "LAB-0031",
+      "patient_id": "SYN-131",
+      "test_code": "GLUCOSE",
+      "result": "94",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 32,
+      "source_id": "LAB-0032",
+      "patient_id": "SYN-132",
+      "test_code": "GLUCOSE",
+      "result": "101",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 33,
+      "source_id": "LAB-0033",
+      "patient_id": "SYN-133",
+      "test_code": "HEMOGLOBIN",
+      "result": "13.3",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 34,
+      "source_id": "LAB-0034",
+      "patient_id": "SYN-134",
+      "test_code": "GLUCOSE",
+      "result": "115",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 35,
+      "source_id": "LAB-0035",
+      "patient_id": "SYN-135",
+      "test_code": "GLUCOSE",
+      "result": "122",
+      "unit": "mmol/L",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "UNIT_MISMATCH",
+          "message": "Expected mg/dL for GLUCOSE"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 36,
+      "source_id": "LAB-0036",
+      "patient_id": "SYN-136",
+      "test_code": "HEMOGLOBIN",
+      "result": "12.6",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 37,
+      "source_id": "LAB-0037",
+      "patient_id": "SYN-137",
+      "test_code": "GLUCOSE",
+      "result": "95",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 38,
+      "source_id": "LAB-0038",
+      "patient_id": "SYN-138",
+      "test_code": "GLUCOSE",
+      "result": "102",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 39,
+      "source_id": "LAB-0039",
+      "patient_id": "SYN-139",
+      "test_code": "HEMOGLOBIN",
+      "result": "15.9",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 40,
+      "source_id": "LAB-0040",
+      "patient_id": "SYN-140",
+      "test_code": "GLUCOSE",
+      "result": "pending",
+      "unit": "mg/dL",
+      "status": "invalid",
+      "issues": [
+        {
+          "code": "INVALID_RESULT",
+          "message": "Result is not numeric"
+        }
+      ]
+    },
+    {
+      "format": "CSV",
+      "id": 41,
+      "source_id": "LAB-0041",
+      "patient_id": "SYN-141",
+      "test_code": "GLUCOSE",
+      "result": "82",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 42,
+      "source_id": "LAB-0042",
+      "patient_id": "SYN-142",
+      "test_code": "HEMOGLOBIN",
+      "result": "14.2",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 43,
+      "source_id": "LAB-0043",
+      "patient_id": "SYN-143",
+      "test_code": "GLUCOSE",
+      "result": "96",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 44,
+      "source_id": "LAB-0044",
+      "patient_id": "SYN-144",
+      "test_code": "GLUCOSE",
+      "result": "103",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 45,
+      "source_id": "LAB-0045",
+      "patient_id": "SYN-145",
+      "test_code": "HEMOGLOBIN",
+      "result": "13.5",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 46,
+      "source_id": "LAB-0046",
+      "patient_id": "SYN-146",
+      "test_code": "GLUCOSE",
+      "result": "117",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 47,
+      "source_id": "LAB-0047",
+      "patient_id": "SYN-147",
+      "test_code": "GLUCOSE",
+      "result": "83",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 48,
+      "source_id": "LAB-0048",
+      "patient_id": "SYN-148",
+      "test_code": "HEMOGLOBIN",
+      "result": "12.8",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 49,
+      "source_id": "LAB-0049",
+      "patient_id": "SYN-149",
+      "test_code": "GLUCOSE",
+      "result": "97",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 50,
+      "source_id": "LAB-0050",
+      "patient_id": "SYN-150",
+      "test_code": "GLUCOSE",
+      "result": "104",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 51,
+      "source_id": "LAB-0051",
+      "patient_id": "SYN-151",
+      "test_code": "HEMOGLOBIN",
+      "result": "15.1",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 52,
+      "source_id": "LAB-0052",
+      "patient_id": "SYN-152",
+      "test_code": "GLUCOSE",
+      "result": "118",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 53,
+      "source_id": "LAB-0053",
+      "patient_id": "SYN-153",
+      "test_code": "GLUCOSE",
+      "result": "84",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 54,
+      "source_id": "LAB-0054",
+      "patient_id": "SYN-154",
+      "test_code": "HEMOGLOBIN",
+      "result": "14.4",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 55,
+      "source_id": "LAB-0055",
+      "patient_id": "SYN-155",
+      "test_code": "GLUCOSE",
+      "result": "98",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 56,
+      "source_id": "LAB-0056",
+      "patient_id": "SYN-156",
+      "test_code": "GLUCOSE",
+      "result": "105",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 57,
+      "source_id": "LAB-0057",
+      "patient_id": "SYN-157",
+      "test_code": "HEMOGLOBIN",
+      "result": "13.7",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "CSV",
+      "id": 58,
+      "source_id": "LAB-0058",
+      "patient_id": "SYN-158",
+      "test_code": "GLUCOSE",
+      "result": "119",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "FHIR",
+      "id": 59,
+      "source_id": "fhir:synthetic-1",
+      "patient_id": "SYN-001",
+      "test_code": "HEMOGLOBIN",
+      "result": "16.763",
+      "unit": "g/dL",
+      "status": "valid",
+      "issues": []
+    },
+    {
+      "format": "FHIR",
+      "id": 60,
+      "source_id": "fhir:synthetic-2",
+      "patient_id": "SYN-002",
+      "test_code": "GLUCOSE",
+      "result": "70.59",
+      "unit": "mg/dL",
+      "status": "valid",
+      "issues": []
+    }
+  ]
+}
