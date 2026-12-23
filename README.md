@@ -8,6 +8,10 @@ Follow a fictional lab result from a CSV row or FHIR R4 Observation through vali
 
 > **Synthetic data only.** A passing result satisfies the demonstration rules. It carries no clinical interpretation.
 
+![Dashboard showing validation status, issue types and synthetic results](docs/screenshots/desktop.png)
+
+[Mobile preview](docs/screenshots/mobile.png) · [Full desktop preview](docs/screenshots/desktop.png)
+
 ## Explore the demo in one minute
 
 Open the most recent successful [CI run](https://github.com/EpigoneWU/healthcare-lab-automation/actions/workflows/ci.yml), download the **healthcare-lab-demo** artifact while signed in to GitHub, unzip it and open **Healthcare-Lab-Demo.html** in a browser. The offline file requires no server or access token. The artifact also contains desktop and mobile screenshots.
