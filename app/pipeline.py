@@ -10,7 +10,8 @@ from .validation import validate
 
 REQUIRED_HEADERS = {"source_id", "patient_id", "test_code", "result", "unit"}
 
-def import_csv(path: str | Path, session: Session, *, upload_name: str | None = None) -> dict[str, int]:
+def import_csv(path: str | Path, session: Session, *, upload_name: str | None = None,
+               channel: str | None = None) -> dict[str, int]:
     summary = {"imported": 0, "invalid": 0, "skipped_duplicates": 0}
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -29,7 +30,7 @@ def import_csv(path: str | Path, session: Session, *, upload_name: str | None = 
                     missing_counts[digest] += 1
                     source_id = f"missing-id:{digest}:{missing_counts[digest]}"
                 save_record(session, row, source_id, summary)
-            session.add(Activity(action="import", channel="api" if upload_name else "cli",
+            session.add(Activity(action="import", channel=channel or ("api" if upload_name else "cli"),
                                  filename=upload_name or Path(path).name,
                                  outcome="success", **summary))
     return summary

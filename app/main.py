@@ -234,8 +234,10 @@ def analytics(db: Session = Depends(get_db)):
 
 
 
-def activity_page(db, response, limit, offset, *, imports_only=False):
+def activity_page(db, response, limit, offset, *, imports_only=False, worker_only=False):
     stmt = select(Activity).order_by(Activity.id.desc())
+    if worker_only:
+        stmt = stmt.where(Activity.channel == "worker")
     if imports_only:
         stmt = stmt.where(Activity.action == "import")
     rows = page(stmt, db, response, limit, offset)
@@ -252,6 +254,13 @@ def activity_page(db, response, limit, offset, *, imports_only=False):
 def imports(response: Response, limit: int = Query(25, ge=1, le=500),
             offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     return activity_page(db, response, limit, offset, imports_only=True)
+
+
+@api.get("/jobs", tags=["Automation"])
+def jobs(response: Response, limit: int = Query(25, ge=1, le=500),
+         offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
+    """Scheduled imports, quality alerts, email delivery and backup results."""
+    return activity_page(db, response, limit, offset, worker_only=True)
 
 
 @api.get("/audit")

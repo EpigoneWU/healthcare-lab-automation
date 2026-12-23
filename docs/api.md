@@ -13,6 +13,7 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) on a running local server or fetch
 | POST | `/api/fhir/import` | R4 import counts including unsupported resources |
 | GET | `/api/records/invalid.csv` | Invalid rows with validation messages |
 | GET | `/api/fhir/export` | Valid observations in an R4 collection Bundle |
+| GET | `/api/jobs` | Scheduled imports, quality alerts, backups and mail outcomes, newest first |
 | GET | `/api/imports` · `/api/audit` | Import history and activity including exports respectively |
 
 ## Trace an import

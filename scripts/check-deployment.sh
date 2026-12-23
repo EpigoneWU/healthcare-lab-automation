@@ -24,3 +24,17 @@ curl -fsS "${auth[@]}" -F file=@data/synthetic_observations.json "$base/api/fhir
   python3 -c 'import json,sys; r=json.load(sys.stdin); assert (r["imported"],r["invalid"]) == (2,0)'
 curl -fsS "${auth[@]}" "$base/api/fhir/export" |
   python3 -c 'import json,sys; b=json.load(sys.stdin); assert b["resourceType"]=="Bundle" and len(b["entry"])==5'
+docker compose --profile automation build worker
+docker compose --profile automation run --rm --no-deps worker sh -ec '
+  mkdir -p /queue/inbox
+  cp data/synthetic_lab_results.csv /queue/inbox/retry.csv
+  python -m app.worker --root /queue --once
+  pg_restore --list /queue/backups/*.dump >/dev/null
+'
+curl -fsS "${auth[@]}" "$base/api/jobs" |
+  python3 -c 'import json,sys; jobs=json.load(sys.stdin); assert jobs[0]["action"]=="backup" and jobs[0]["outcome"]=="success" and jobs[1]["skipped_duplicates"]==8'
+# Read back the worker's dump in a fresh database on the disposable CI service.
+docker compose exec -T db createdb -U lab lab_restore
+PGPASSWORD="$POSTGRES_PASSWORD" docker compose --profile automation run -T --rm --no-deps -e PGPASSWORD worker \
+  sh -ec 'pg_restore --exit-on-error -h db -U lab -d lab_restore /queue/backups/*.dump'
+test "$(docker compose exec -T db psql -U lab -d lab_restore -Atc 'SELECT count(*) FROM lab_records')" = 10

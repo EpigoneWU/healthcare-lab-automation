@@ -36,6 +36,9 @@ flowchart LR
         UI["React dashboard"] --> API["FastAPI · token access"]
         API --> Import["CSV and FHIR R4 import"]
         CLI["Python CLI"] --> Import
+        Worker["Scheduled worker"] --> Import
+        Worker --> Alerts["Quality alerts and optional mail"]
+        DB --> Backup["Daily snapshot"]
         Import --> Checks["Validation and duplicate checks"]
         Checks --> DB[("SQLite or PostgreSQL")]
         DB --> Results["Analytics, history and exports"]
@@ -56,6 +59,10 @@ python scripts/package_demo.py frontend/dist/Healthcare-Lab-Demo.html
 ```
 
 The browser checks cover the hosted and offline versions at desktop and mobile sizes. The test fails if the demo contacts an API endpoint or exposes an upload control.
+
+## Background automation
+
+The [worker guide](docs/automation.md) explains how to schedule CSV and FHIR imports, review quality alerts and failed jobs, verify database snapshots and configure optional email. The worker is off by default. In the workspace, select **Automation** in the activity menu to inspect scheduled jobs.
 
 ## Features
 - Imports synthetic FHIR R4 Observations and Synthea Bundles, maps three LOINC codes and exports valid records. See the [FHIR guide and sample](docs/fhir.md).
@@ -158,7 +165,7 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 - `validation_issues`: relationship to record, issue code, explanation.
 
 ## Roadmap
-- **Phase 2**: Individual user accounts, import jobs and scheduled execution.
+- **Phase 2**: Individual user accounts and role-based permissions.
 - **Phase 3**: Scheduled reports and deployment monitoring.
 - **Phase 4**: Additional LOINC mappings and source-specific version handling.
 

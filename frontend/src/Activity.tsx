@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { isDemo } from './demo'
 import { usePage } from "./usePage"
 
 type EventRow = {
@@ -18,42 +19,60 @@ type EventRow = {
 
 export default function Activity({ refresh }: { refresh: number }) {
   const [view, setView] = useState('imports')
-  const page = usePage<EventRow>('/api/' + view, refresh)
+  const [revision, setRevision] = useState(0)
+  const page = usePage<EventRow>('/api/' + view, refresh + revision)
+  const jobs = view === 'jobs'
   return (
     <section className="records activity">
       <div className="records-header">
         <div>
-          <h2>{view === 'imports' ? 'Import History' : 'Audit Log'}</h2>
+          <h2>{jobs ? 'Automation' : view === 'imports' ? 'Import History' : 'Audit Log'}</h2>
           <p>Newest first · Times shown in your local time zone</p>
         </div>
+        {jobs && <button onClick={() => { page.reset(); setRevision(value => value + 1) }}>Refresh jobs</button>}
         <select aria-label="Activity view" value={view} onChange={event => {
           setView(event.target.value)
           page.reset()
         }}>
           <option value="imports">Import History</option>
           <option value="audit">Audit Log</option>
+          {!isDemo && <option value="jobs">Automation</option>}
         </select>
       </div>
       <div className="table-container">
         <table>
           <thead><tr>
-            <th>Time</th><th>Action</th><th>File</th><th>Outcome</th><th>Details</th>
+            <th>Time</th><th>Action</th><th>File or event</th><th>Outcome</th><th>Details</th>
           </tr></thead>
           <tbody>{page.rows.map(row => (
             <tr key={row.id}>
               <td>{new Date(row.created_at).toLocaleString()}</td>
               <td>{row.action} · {row.channel.toUpperCase()}</td>
               <td>{row.filename}</td>
-              <td><span className={'status ' + (row.error ? 'invalid' : 'valid')}>{row.outcome}</span></td>
-              <td>{row.error || (row.action === 'export'
-                ? `${row.exported} exported`
-                : `${row.imported} imported · ${row.invalid} invalid · ${row.skipped_duplicates} duplicates${row.skipped_unsupported ? " · " + row.skipped_unsupported + " unsupported" : ""}`)}</td>
+              <td><span className={'status ' + (row.error || row.action === 'quality' ? 'invalid' : 'valid')}>
+                {row.action === 'quality' ? 'Alert' : row.outcome}
+              </span></td>
+              <td>{details(row)}</td>
             </tr>
           ))}</tbody>
         </table>
-        {page.ready && !page.rows.length && <p className="empty">No activity yet.</p>}
+        {page.ready && !page.rows.length && <p className="empty">{jobs ? 'No scheduled jobs recorded. Start the worker to process the inbox.' : 'No activity yet.'}</p>}
       </div>
       {page.pager}
     </section>
   )
+}
+
+function details(row: EventRow) {
+  if (row.error) return row.error
+  switch (row.action) {
+    case 'backup': return 'Backup verified'
+    case 'email': return 'Alert sent'
+    case 'quality': return `${row.invalid} of ${row.imported} invalid · ${(100 * row.invalid / row.imported).toFixed(1)}%`
+    case 'export': return `${row.exported} exported`
+    default: return [
+      `${row.imported} imported`, `${row.invalid} invalid`, `${row.skipped_duplicates} duplicates`,
+      ...(row.skipped_unsupported ? [`${row.skipped_unsupported} unsupported`] : []),
+    ].join(' · ')
+  }
 }

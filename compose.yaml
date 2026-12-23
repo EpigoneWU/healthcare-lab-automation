@@ -25,5 +25,26 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+  worker:
+    profiles: ["automation"]
+    build:
+      context: .
+      target: worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://lab:${POSTGRES_PASSWORD}@db:5432/lab
+      LAB_EMAIL_ENABLED: ${LAB_EMAIL_ENABLED:-0}
+      LAB_EMAIL_FROM: ${LAB_EMAIL_FROM:-}
+      LAB_EMAIL_TO: ${LAB_EMAIL_TO:-}
+      LAB_SMTP_HOST: ${LAB_SMTP_HOST:-}
+      LAB_SMTP_PORT: ${LAB_SMTP_PORT:-465}
+      LAB_SMTP_USER: ${LAB_SMTP_USER:-}
+      LAB_SMTP_PASSWORD: ${LAB_SMTP_PASSWORD:-}
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - worker_data:/queue
+    restart: unless-stopped
 volumes:
+  worker_data:
   lab_data:

@@ -124,7 +124,7 @@ def normalize(obs):
     return row, meta
 
 
-def import_fhir(content, db, filename):
+def import_fhir(content, db, filename, *, channel="fhir"):
     try:
         doc = json.loads(content.decode("utf-8-sig"), use_decimal=True, allow_nan=False)
     except (ValueError, RecursionError, ArithmeticError):
@@ -143,7 +143,7 @@ def import_fhir(content, db, filename):
             save_record(db, row, row["source_id"], counts, fhir_meta=meta)
         if not (counts["imported"] or counts["skipped_duplicates"]):
             raise ValueError("No supported LOINC Observations found")
-        db.add(Activity(action="import", channel="fhir", outcome="success", filename=filename, **counts))
+        db.add(Activity(action="import", channel=channel, outcome="success", filename=filename, **counts))
     return counts
 
 

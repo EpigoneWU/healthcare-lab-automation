@@ -7,7 +7,7 @@ COPY frontend/src ./src
 COPY frontend/public ./public
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.12-slim-trixie AS runtime
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
 COPY requirements.txt .
@@ -20,3 +20,13 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/ready', timeout=4).close()"
 CMD ["sh", "-c", "exec uvicorn app.production:app --host 0.0.0.0 --port \"$PORT\" --no-access-log"]
+
+FROM runtime AS worker
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/* && install -d -m 700 -o lab /queue
+USER lab
+HEALTHCHECK NONE
+CMD ["python", "-m", "app.worker", "--root", "/queue"]
+
+FROM runtime AS web
