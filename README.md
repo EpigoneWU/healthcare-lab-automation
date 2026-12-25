@@ -2,7 +2,11 @@
 
 [![Build and test](https://github.com/EpigoneWU/healthcare-lab-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/EpigoneWU/healthcare-lab-automation/actions/workflows/ci.yml)
 
-Follow a fictional lab result from a CSV row or FHIR R4 Observation through validation, duplicate detection, storage and reporting. The dashboard explains rejected values and shows how a repeated import affects the dataset.
+A lab sends the same file twice. Which results should count, and how can a reviewer explain a failed check? This project imports synthetic CSV and FHIR R4 observations, keeps invalid values available for review and records what each retry skipped.
+
+**Python · FastAPI · SQLAlchemy · SQLite / PostgreSQL · React · TypeScript · Docker · GitHub Actions**
+
+[Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
 [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
@@ -26,6 +30,8 @@ Alternatively, run `npm ci && npm run dev` in `frontend/` and open [the local de
 The demo uses a fixed snapshot from the actual Python import and validation code. It contains no workspace records or credentials. The workspace supports authenticated imports, exports and persistent storage.
 
 ## Architecture
+
+The browser can display a fixed snapshot offline. In the workspace, the API, CLI and scheduled worker share the same record writer. [Explore the data model and transaction boundaries](docs/design.md).
 
 ```mermaid
 flowchart LR
@@ -176,7 +182,7 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 
 ## Security / privacy boundary
 - No real patient data; all IDs and observations are fictitious.
-- No clinical interpretation, medical recommendations or live alerting.
+- Notifications cover import quality only. The application provides no clinical interpretation or medical recommendations.
 - Use synthetic data only. Before hosting, review access policies, centralized rate limiting, backup retention and transport security.
 
 ## Reference

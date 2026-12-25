@@ -143,3 +143,37 @@ def test_personal_password_and_throttle(workspace):
     with pytest.raises(auth.HTTPException) as exc:
         auth.throttle("isolated")
     assert exc.value.status_code == 429
+
+
+def test_private_local_signing_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("LAB_JWT_SECRET", raising=False)
+    monkeypatch.delenv("LAB_ACCESS_TOKEN", raising=False)
+    monkeypatch.setattr(auth, "LOCAL_ROOT", tmp_path)
+    engine = create_engine(f"sqlite:///{tmp_path / 'healthcare.db'}")
+    monkeypatch.setattr(db, "engine", engine)
+    assert auth.signing_key() is None
+    directory = tmp_path / ".env.accounts"
+    directory.mkdir(mode=0o700)
+    key = directory / "signing-key"
+    secret = secrets.token_hex(32)
+    key.write_text(secret)
+    key.chmod(0o600)
+    assert auth.signing_key() == secret
+    key.chmod(0o644)
+    with pytest.raises(RuntimeError, match="private"):
+        auth.signing_key()
+    key.chmod(0o600)
+    directory.chmod(0o755)
+    with pytest.raises(RuntimeError, match="private"):
+        auth.signing_key()
+    directory.chmod(0o700)
+    target = key.rename(directory / "other")
+    key.symlink_to(target)
+    with pytest.raises(RuntimeError, match="private"):
+        auth.signing_key()
+    monkeypatch.setenv("LAB_JWT_SECRET", "x" * 64)
+    assert auth.signing_key() == "x" * 64
+    monkeypatch.delenv("LAB_JWT_SECRET")
+    monkeypatch.setattr(db, "engine", create_engine("sqlite://"))
+    assert auth.signing_key() is None
+    engine.dispose()

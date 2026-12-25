@@ -1,5 +1,7 @@
 import os
 import secrets
+from pathlib import Path
+import stat
 
 from collections import deque
 from dataclasses import dataclass
@@ -41,8 +43,30 @@ hasher = PasswordHasher()
 router = APIRouter(prefix="/api", tags=["Accounts"])
 
 
+LOCAL_ROOT = Path(__file__).resolve().parent.parent
+
+
+def local_signing_key():
+    """Only the default project SQLite database may use this private file."""
+    url = db.engine.url
+    if (url.get_backend_name() != "sqlite" or not url.database
+            or Path(url.database).resolve() != LOCAL_ROOT / "healthcare.db"):
+        return None
+    folder = LOCAL_ROOT / ".env.accounts"
+    path = folder / "signing-key"
+    if not folder.exists():
+        return None
+    for entry, kind in ((folder, stat.S_ISDIR), (path, stat.S_ISREG)):
+        info = entry.lstat()
+        if not kind(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise RuntimeError("Local account settings must be private to their owner.")
+    return path.read_text(encoding="ascii").strip()
+
+
 def signing_key():
     key = os.getenv("LAB_JWT_SECRET")
+    if key is None:
+        key = local_signing_key()
     if key is not None and (len(key) < 32 or not key.isascii() or not key.isprintable() or key.isspace()):
         raise RuntimeError("Set LAB_JWT_SECRET to an independent random secret of at least 32 characters.")
     if key and key == os.getenv("LAB_ACCESS_TOKEN"):

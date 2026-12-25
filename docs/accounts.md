@@ -26,6 +26,12 @@ uvicorn app.main:app --host 127.0.0.1
 
 The example keeps the key in the current shell. For subsequent runs use a secret manager. Changing the key invalidates outstanding tokens. Existing accounts remain in the database. The API refuses to start without a signing key if it detects accounts. With the key configured, the shared token cannot grant access. With no accounts and no key the existing shared-token and local SQLite modes remain available.
 
+### Optional local key file
+
+For the default project `healthcare.db` on POSIX systems, the server also accepts an existing `.env.accounts/signing-key` when `LAB_JWT_SECRET` is unset. Keep the directory private (0700) and the regular file private (0600), both owned by the server user. Symlinks are rejected. The same key requirements apply. Leave an existing key in place across restarts and keep this directory out of source control. Other database paths and PostgreSQL require the environment variable for account mode.
+
+### Docker Compose
+
 For Docker Compose, set a separate `LAB_JWT_SECRET` in the project's private environment, then run the following commands from an interactive terminal.
 
 ```bash
