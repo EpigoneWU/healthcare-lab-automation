@@ -440,3 +440,19 @@ button:hover:not(:disabled), .demo-link:hover { background: #065e58; }
 @media (max-width: 700px) {
   .accounts form { width: 100%; flex-direction: column; align-items: stretch; }
 }
+
+#quality { margin: 28px 0; padding: clamp(14px, 3vw, 28px); background: white; border-radius: 16px; }
+#quality h2 { margin: 0 0 12px; }
+.quality-grid, .review-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); }
+.quality-grid { margin: 18px 0 32px; }
+.quality-grid > div { padding: 16px; background: #eef7f7; border-radius: 12px; }
+.quality-grid strong { display: block; color: #08655f; font-size: 26px; margin: 8px 0; }
+#quality small { color: #526779; }
+.revision { border-top: 1px solid #dbe4ee; margin-top: 18px; overflow-wrap: anywhere; }
+.revision label { display: block; font-size: 14px; margin: 8px 0; }
+.revision input { display: block; width: 100%; padding: 10px; margin: 6px 0; border: 1px solid #a8bfcc; border-radius: 8px; }
+.revision input:disabled { background: #f1f5f9; color: #334155; }
+.revision button { margin: 6px 10px 6px 0; }
+.revision summary { cursor: pointer; color: #096d70; margin-top: 12px; }
+.revision details div { border-left: 3px solid #97c8c9; margin: 12px 0; padding-left: 16px; }
+.revision [role=alert] { color: #a32133; }

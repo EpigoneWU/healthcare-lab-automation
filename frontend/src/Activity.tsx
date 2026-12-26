@@ -69,6 +69,7 @@ function details(row: EventRow) {
   if (row.error) return row.error
   if (row.channel === 'account') return 'Completed'
   switch (row.action) {
+    case "review": return "Record review"
     case 'backup': return 'Backup verified'
     case 'email': return 'Alert sent'
     case 'quality': return `${row.invalid} of ${row.imported} invalid · ${(100 * row.invalid / row.imported).toFixed(1)}%`

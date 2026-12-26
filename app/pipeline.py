@@ -5,7 +5,7 @@ import csv
 from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from .models import Activity, LabRecord, ValidationIssue
+from .models import Activity, LabRecord, Review, ValidationIssue
 from .validation import validate
 
 REQUIRED_HEADERS = {"source_id", "patient_id", "test_code", "result", "unit"}
@@ -44,7 +44,9 @@ def record_failure(session: Session, filename: str, channel: str, error: str):
 
 
 def save_record(session, row, source_id, summary, *, fhir_meta=None):
-    if session.scalar(select(LabRecord.id).where(LabRecord.source_id == source_id)) is not None:
+    if (session.scalar(select(LabRecord.id).where(LabRecord.source_id == source_id)) is not None
+            or (source_id.startswith("missing-id:") and session.scalar(
+                select(Review.id).where(Review.original_key == source_id)) is not None)):
         summary["skipped_duplicates"] += 1
         return
     issues = validate(row)

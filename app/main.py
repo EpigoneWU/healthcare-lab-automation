@@ -1,3 +1,4 @@
+from . import reviews
 from contextlib import asynccontextmanager
 from .auth import (configured_token, require_access, router as accounts, signing_key,
                    check_mode, analyst, audit_reader)
@@ -332,5 +333,6 @@ def mode():
     return {"accounts": signing_key() is not None}
 
 
+reviews.register(api, get_db, page)
 app.include_router(accounts)
 app.include_router(api)

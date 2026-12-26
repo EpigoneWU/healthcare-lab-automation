@@ -8,6 +8,8 @@ Use personal accounts for named audit events and role-based access. Keep all rec
 | Change own password and sign out | Yes | Yes | Yes |
 | Import CSV or FHIR and download exports | — | Yes | Yes |
 | Import history and scheduled jobs | — | Yes | Yes |
+| Review queue, draft corrections and revalidation | — | Yes | Yes |
+| Approve corrections | — | — | Yes |
 | Full audit log and account management | — | — | Yes |
 
 The API checks permissions for each request. All three roles can see all synthetic records. Viewer restricts operations, not which patients or fields can be read. Host-level CLI and worker access remains separate.

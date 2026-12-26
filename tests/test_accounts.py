@@ -177,3 +177,78 @@ def test_private_local_signing_key(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "engine", create_engine("sqlite://"))
     assert auth.signing_key() is None
     engine.dispose()
+
+
+def test_review_flow(workspace):
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("viewer", "analyst"):
+        add(client, owner, role, password)
+    viewer = headers(client, "viewer", password)
+    analyst = headers(client, "analyst", password)
+    assert set(client.get("/api/quality", headers=viewer).json().values()) == {None}
+    files = {"file": ("rows.csv", b"source_id,patient_id,test_code,result,unit\n,P,GLUCOSE,no,g/dL\nB,P,GLUCOSE,1,mg/dL\n")}
+    assert client.post("/api/upload", files=files, headers=owner).status_code == 200
+    assert client.get("/api/reviews", headers=viewer).status_code == 403
+    row, = client.get("/api/reviews", headers=analyst).json()
+    assert row["original"]["source_id"] == ""
+    assert client.get("/api/quality", headers=owner).json() == {
+        "Completeness": 50, "Accuracy proxy": 50, "Consistency": 50, "Validity": 50, "Uniqueness": 100}
+
+    def send(action, version, status=200, who=analyst, **changes):
+        r = client.post(f"/api/reviews/{row['id']}", headers=who, json={
+            "action": action, "version": version, "reason": "Check fixture", "changes": changes})
+        assert r.status_code == status, r.text
+
+    send("start", 0, 403, viewer)
+    send("start", 0)
+    send("start", 0, 409)
+    send("approve", 1, 409, owner)
+    send("correct", 1, result="25")
+    send("validate", 2, 422)
+    send("correct", 2, unit="mg/dL", source_id="B")
+    send("validate", 3)
+    send("approve", 4, 403)
+    send("approve", 4, 409, owner)
+    send("correct", 4, source_id="A")
+    send("validate", 5)
+    assert client.get("/api/records", headers=viewer).json()[0]["result"] == "no"
+    send("approve", 6, who=owner)
+    send("correct", 7, 409, result="29")
+    assert not client.get("/api/reviews", headers=owner).json()
+    item, = client.get("/api/reviews?approved=true", headers=owner).json()
+    assert item["original"]["result"] == "no"
+    assert item["history"][-1]["actor"] == "owner"
+    assert item["history"][0]["actor"] == "analyst"
+    assert item["history"][-1]["fields"]["result"] == "25"
+    assert client.get("/api/summary", headers=owner).json()["validation_issues"] == 0
+    assert client.post("/api/upload", files=files, headers=owner).json()["skipped_duplicates"] == 2
+    assert client.get("/api/quality", headers=owner).json()["Uniqueness"] == 50
+
+
+def test_review_fhir_round_trip(workspace):
+    import json
+    from pathlib import Path
+    client, password = workspace
+    client.headers.update(headers(client, "owner", password))
+    obs = json.loads(Path("data/synthetic_observations.json").read_text())["entry"][0]["resource"]
+    obs["valueQuantity"]["value"] = -1
+    assert client.post("/api/fhir/import", files={"file": ("obs.json", json.dumps(obs))}).status_code == 200
+    row, = client.get("/api/reviews").json()
+    path = f"/api/reviews/{row['id']}"
+    command = {"action": "start", "version": 0, "reason": "   "}
+    assert client.post(path, json=command).status_code == 422
+    command["reason"] = "Verify source"
+    assert client.post(path, json=command).status_code == 200
+    for field in ("source_id", "test_code"):
+        assert client.post(path, json={**command, "action": "correct", "version": 1,
+                                      "changes": {field: "OTHER"}}).status_code == 422
+    for version, action in enumerate(["correct", "validate", "approve"], 1):
+        edits = {"result": "12"} if action == "correct" else {}
+        assert client.post(path, json={**command, "action": action, "version": version,
+                                      "changes": edits}).status_code == 200
+    result = client.get("/api/fhir/export").json()["entry"][0]["resource"]
+    assert result["id"] == obs["id"]
+    assert result["code"]["coding"][0]["code"] == obs["code"]["coding"][0]["code"]
+    assert result["valueQuantity"]["value"] == 12
+    assert client.get("/api/audit").json()[1]["action"] == "review"

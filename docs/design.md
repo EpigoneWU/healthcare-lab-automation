@@ -47,6 +47,19 @@ The offline HTML has no connection to the workspace. Its snapshot comes from an 
 ```mermaid
 erDiagram
     lab_records ||--o{ validation_issues : has
+    lab_records ||--o{ reviews : tracks
+    reviews {
+        int id PK
+        int record_id FK
+        int version
+        string stage
+        string actor
+        text reason
+        json payload
+        json issues
+        datetime created_at
+        text original_key UK
+    }
     lab_records {
         int id PK
         text source_id UK
@@ -89,12 +102,12 @@ erDiagram
     }
 ```
 
-Only the issue-to-record link is a foreign key. A record can fail multiple checks. Counting issue rows would overstate the number of invalid records. Activity captures operation totals, with an optional actor label. There is no per-record link to a batch or user. See [SQLAlchemy models](../app/models.py) for exact types.
+Issues and reviews reference records. Each review version is unique within its record. A record can fail multiple checks. Counting issue rows would overstate the number of invalid records. Activity captures operation totals, with an optional actor label. There is no per-record link to a batch or user. See [SQLAlchemy models](../app/models.py) for exact types.
 
 ## Three design choices
 
 1. **Keep the input value.** A text result in a numeric field remains visible in `result_raw`. The reviewer can inspect the original value alongside the issue code. A structurally unreadable file follows the failure path instead.
-2. **Make retries predictable.** The [writer](../app/pipeline.py) checks the source ID before validation. A repeated ID skips even if its value changed. For a missing CSV ID, a digest of the normalised row plus its occurrence number preserves identical rows within one file across retries. Editing that row can produce a new ID. Supporting corrections would require explicit source and revision semantics.
+2. **Make retries predictable.** The [writer](../app/pipeline.py) checks the source ID before validation. A repeated ID skips even if its value changed. For a missing CSV ID, a digest of the normalised row plus its occurrence number preserves identical rows within one file across retries. Editing that row can produce a new ID. Use the [review queue](reviews.md) to correct an invalid result without replaying a file.
 3. **Keep a batch consistent.** CSV rows, their issues and the success event share a transaction. The failure handler rolls back before writing a failure event separately. Concurrent writers can both pass the lookup. The database unique constraint prevents duplicate storage, but a collision can fail a batch. The worker lock coordinates local runs only.
 
 ## Access and limits

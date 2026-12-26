@@ -6,7 +6,7 @@ A lab sends the same file twice. Which results should count, and how can a revie
 
 **Python · FastAPI · SQLAlchemy · SQLite / PostgreSQL · React · TypeScript · Docker · GitHub Actions**
 
-[Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
+[Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
 [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
@@ -170,6 +170,7 @@ Restart the API or run the CLI to create the activity table alongside existing r
 Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs the backend, frontend and container jobs on pushes, pull requests and manual dispatch.
 
 ## Main tables
+- `reviews` stores versioned corrections, reasons, actors, timestamps and validation findings.
 - `lab_users`: case-insensitive usernames, Argon2id hashes, roles, active status and session versions.
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.
 - `activity`: import attempts and generated exports.

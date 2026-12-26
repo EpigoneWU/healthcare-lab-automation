@@ -16,7 +16,7 @@ def test_sqlite_upgrade(tmp_path):
     db.upgrade(engine)
     db.upgrade(engine)
     assert set(inspect(engine).get_table_names()) == {
-        "alembic_version", "activity", "lab_users", "lab_records", "validation_issues"
+        "alembic_version", "activity", "lab_users", "reviews", "lab_records", "validation_issues"
     }
     with pytest.raises(ValueError, match="PostgreSQL"):
         copy_sqlite(tmp_path / "demo.db", engine)
@@ -53,7 +53,7 @@ def test_postgres_copy_and_api(postgres, monkeypatch, tmp_path):
         import_csv(csv, session)
     source.dispose()
     before = path.read_bytes()
-    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0}
+    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0}
     with pytest.raises(ValueError, match="contains data"):
         copy_sqlite(path, postgres)
     assert path.read_bytes() == before
@@ -119,11 +119,18 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
     monkeypatch.setenv("LAB_JWT_SECRET", secrets.token_hex(32))
     password = secrets.token_urlsafe(24)
     credentials = {"username": "owner", "password": password}
+    monkeypatch.setattr(main, "SessionLocal", sessionmaker(source, autoflush=False))
     bootstrap("owner", password)
     with TestClient(main.app) as client:
         old = client.post("/api/auth/login", json=credentials).json()["access_token"]
+        client.headers["Authorization"] = "Bearer " + old
+        file = b"source_id,patient_id,test_code,result,unit\nSRC,P,GLUCOSE,-1,mg/dL\n"
+        assert client.post("/api/upload", files={"file": ("test.csv", file)}).status_code == 200
+        assert client.post("/api/reviews/1", json={
+            "action": "start", "reason": "Check", "version": 0}).status_code == 200
     source.dispose()
-    assert copy_sqlite(path, postgres)["lab_users"] == 1
+    counts = copy_sqlite(path, postgres)
+    assert counts["lab_users"] == counts["reviews"] == 1
     monkeypatch.setattr(db, "engine", postgres)
     monkeypatch.setattr(main, "SessionLocal", sessionmaker(postgres, autoflush=False))
     with TestClient(main.app) as client:
@@ -133,3 +140,10 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
         assert client.get("/api/users").json()[0]["username"] == "owner"
         assert client.post("/api/users", json={**credentials, "username": "member", "role": "viewer"}).status_code == 201
         assert client.patch("/api/users/2", json={"active": False}).status_code == 200
+        assert client.get("/api/reviews").json()[0]["history"][0]["actor"] == "owner"
+        for version, action in enumerate(["correct", "validate", "approve"], 1):
+            command = {"action": action, "reason": "Verify migration", "version": version}
+            if version == 1:
+                command["changes"] = {"result": "12"}
+            assert client.post("/api/reviews/1", json=command).status_code == 200
+        assert client.get("/api/records").json()[0]["result"] == "12"
