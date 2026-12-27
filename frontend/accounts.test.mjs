@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { chromium } from 'playwright-core'
@@ -105,6 +106,11 @@ try {
   await integration.getByText('Import selected files').click()
   await integration.locator('article').filter({ hasText: 'Malformed UTF-8 JSON' }).waitFor()
   await integration.locator('article').filter({ hasText: 'Expected a collection Bundle' }).waitFor()
+  const security = page.locator('#security')
+  await security.getByLabel('Audit action').fill('login')
+  const audit = page.waitForEvent('download')
+  await security.getByRole('button', { name: 'Export audit CSV' }).click()
+  assert.equal((await audit).suggestedFilename(), 'audit.csv')
   await page.getByLabel('New username').fill('reader')
   await page.getByLabel('New password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
@@ -114,8 +120,22 @@ try {
   await login('reader', password)
   await page.getByText('reader · viewer').waitFor()
   assert.equal(await page.locator('#accounts, #activity, #patients, #registry, #insights, #reports, #integrations, .revision, input[type=file], .controls button').count(), 0)
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await page.getByRole('button', { name: 'Sign in' }).waitFor()
+  await security.getByText('Set up MFA').click()
+  await security.getByLabel('Security password').fill(password)
+  await security.getByText('Get setup key').click()
+  const key = await security.locator('code').innerText()
+  const recovery = (await security.locator('pre').innerText()).split('\n')
+  const otp = execFileSync('python', ['-c', 'import sys, pyotp; print(pyotp.TOTP(sys.stdin.read()).now())'],
+    { input: key, encoding: 'utf8' }).trim()
+  await security.getByLabel('Security password').fill(password)
+  await security.getByLabel('Verification code').fill(otp)
+  await security.getByRole('checkbox').check()
+  await security.getByText('Confirm MFA').click()
+  await page.getByLabel('MFA or recovery code (if enabled)').fill(recovery[0])
+  await login('reader', password)
+  await security.getByText('Optional MFA · Enabled').waitFor()
+  await security.getByText('Revoke session').click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
 } finally {
   await browser.close()
 }

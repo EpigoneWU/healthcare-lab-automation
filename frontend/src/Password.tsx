@@ -7,7 +7,7 @@ export default function Password() {
 
   return <details className="records accounts">
     <summary>Change my password</summary>
-    <p>Use a new 15–128 character passphrase. This signs you out of all sessions.</p>
+    <p>Use a new 15–128 character passphrase. This signs you out of all sessions and retires recovery codes. Generate a new set after signing in.</p>
     <form onSubmit={async event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)

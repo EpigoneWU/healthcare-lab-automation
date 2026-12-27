@@ -131,6 +131,26 @@ erDiagram
         text error
         string actor
     }
+    lab_users ||--o| account_security : configures
+    lab_users ||--o{ login_sessions : opens
+    account_security {
+        int id PK
+        int user_id FK,UK
+        text factor
+        int last_step
+        json recovery
+        int failures
+        bigint locked_until
+        boolean imports
+    }
+    login_sessions {
+        int id PK
+        int user_id FK
+        int version
+        string session_key UK
+        string device
+        bigint expires
+    }
     lab_users {
         int id PK
         string username UK

@@ -553,3 +553,120 @@ def test_linked_import_limits_and_existing_profile(workspace):
     doc["entry"][-1]["resource"]["code"]["text"] = "Changed"
     assert send(json.dumps(doc)).status_code == 422
     assert client.get(base + "reports").json()[0]["label"] == "Synthetic panel"
+
+
+def test_optional_second_factor(workspace, monkeypatch):
+    from cryptography.fernet import Fernet
+    import pyotp
+    from app import factors
+    from app.models import AccountSecurity
+    monkeypatch.setenv("LAB_MFA_KEY", Fernet.generate_key().decode())
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    path = "/api/auth/"
+    assert not client.get(path + "security", headers=owner).json()["enabled"]
+    setup = client.post(path + "mfa/setup", headers=owner, json={"password": password})
+    assert setup.headers["cache-control"] == "no-store"
+    pending = setup.json()
+    assert login(client, "owner", password).status_code == 200
+    proof = dict(password=password, ticket=pending["ticket"], code="bad")
+    assert client.post(path + "mfa/confirm", headers=owner, json=proof).status_code == 403
+    assert not client.get(path + "security", headers=owner).json()["enabled"]
+    now = int(time())
+    monkeypatch.setattr(factors, "time", lambda: now)
+    otp = pyotp.TOTP(pending["secret"])
+    proof["code"] = otp.at(now)
+    assert client.post(path + "mfa/confirm", headers=owner, json=proof).status_code == 200
+    assert client.get(path + "security", headers=owner).status_code == 401
+
+    def attempt(code):
+        return client.post(path + "login", json=dict(username="owner", password=password, code=code))
+
+    assert attempt("").status_code == 401
+    assert attempt(proof["code"]).status_code == 401
+    now += 30
+    token = attempt(otp.at(now)).json()["access_token"]
+    current = {"Authorization": "Bearer " + token}
+    assert attempt(otp.at(now)).status_code == 401
+    assert attempt(pending["codes"][0]).status_code == 200
+    assert attempt(pending["codes"][0]).status_code == 401
+    info = client.get(path + "security", headers=current).json()
+    assert info["enabled"] and info["remaining"] == 7
+    with Session(db.engine) as session:
+        row = session.scalar(select(AccountSecurity))
+        assert pending["secret"] not in row.factor and pending["codes"][1] not in row.recovery
+    csv = client.get(path + "events?download=true", headers=current).text
+    assert all(s not in csv for s in (pending["secret"], pending["ticket"], pending["codes"][0], password, token))
+    assert client.post(path + "mfa/disable", headers=current, json={"password": password}).status_code == 403
+    now += 30
+    assert client.post(path + "mfa/disable", headers=current, json=dict(password=password, code=otp.at(now))).status_code == 200
+    assert login(client, "owner", password).status_code == 200
+
+
+def test_security_lock_sessions_and_imports(workspace):
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    target = add(client, owner, "analyst", password)
+    a = headers(client, "analyst", password)
+    b = headers(client, "analyst", password)
+    url = "/api/auth/"
+    devices = client.get(url + "security", headers=a).json()["sessions"]
+    other, = [d for d in devices if not d["current"]]
+    endpoint = url + "sessions/" + str(other["id"])
+    assert client.delete(endpoint, headers=owner).status_code == 404
+    assert client.delete(endpoint, headers=a).status_code == 200
+    assert client.get("/api/session", headers=b).status_code == 401
+    assert client.get("/api/session", headers=a).status_code == 200
+    assert client.get(url + "events", headers=a).status_code == 403
+    assert client.patch(target, headers=owner, json={"imports": False}).status_code == 200
+    a = headers(client, "analyst", password)
+    for path in ("upload", "fhir/import", "integration/import"):
+        assert client.post("/api/" + path, headers=a, files={"file": ("x.json", b"{}")}).status_code == 403
+    for _ in range(5):
+        assert login(client, "analyst", "wrong" + password).status_code == 401
+    assert login(client, "analyst", password).status_code == 401
+    stats = client.get(url + "events?actor=analyst&action=lock", headers=owner).json()
+    assert stats["locked"] == stats["total"] == 1 and stats["failed"] == 6
+    assert client.patch(target, headers=owner, json={"unlock": True}).status_code == 200
+    assert login(client, "analyst", password).status_code == 200
+
+
+def test_optional_recovery(workspace):
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    path = "/api/auth/"
+    codes = client.post(path + "mfa/codes", headers=owner, json=dict(password=password)).json()["codes"]
+    assert len(set(codes)) == 8
+    new = secrets.token_urlsafe(24)
+    reset = dict(username="owner", password=new, recovery=codes[0])
+    assert client.post(path + "recover", json=reset).status_code == 200
+    assert client.post(path + "recover", json=reset).status_code == 403
+    assert login(client, "owner", password).status_code == 401
+    assert login(client, "owner", new).status_code == 200
+
+
+def test_mfa_ticket_binding_and_recovery_requires_otp(workspace, monkeypatch):
+    from cryptography.fernet import Fernet
+    from app import factors
+    import pyotp
+    monkeypatch.setenv("LAB_MFA_KEY", Fernet.generate_key().decode())
+    client, password = workspace
+    one = headers(client, "owner", password)
+    two = headers(client, "owner", password)
+    now = int(time())
+    monkeypatch.setattr(factors, "time", lambda: now)
+    path = "/api/auth/"
+    setup = client.post(path + "mfa/setup", headers=one, json={"password": password}).json()
+    otp = pyotp.TOTP(setup["secret"])
+    proof = dict(password=password, code=otp.at(now), ticket=setup["ticket"])
+    assert client.post(path + "mfa/confirm", headers=two, json=proof).status_code == 403
+    assert client.post(path + "mfa/confirm", headers=one, json=proof).status_code == 200
+    assert client.get(path + "security", headers=two).status_code == 401
+    new = secrets.token_hex(24)
+    payload = dict(username="owner", password=new, recovery=setup["codes"][0])
+    assert client.post(path + "recover", json=payload).status_code == 403
+    now += 30
+    assert client.post(path + "recover", json={**payload, "code": otp.at(now)}).status_code == 200
+    assert login(client, "owner", new).status_code == 401
+    now += 30
+    assert client.post(path + "login", json=dict(username="owner", password=new, code=otp.at(now))).status_code == 200

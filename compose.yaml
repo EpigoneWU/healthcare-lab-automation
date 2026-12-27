@@ -20,6 +20,7 @@ services:
       DATABASE_URL: postgresql+psycopg://lab:${POSTGRES_PASSWORD}@db:5432/lab
       LAB_ACCESS_TOKEN: ${LAB_ACCESS_TOKEN:-}
       LAB_JWT_SECRET:
+      LAB_MFA_KEY:
     depends_on:
       db:
         condition: service_healthy

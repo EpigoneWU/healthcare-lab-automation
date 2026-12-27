@@ -16,7 +16,7 @@ def test_sqlite_upgrade(tmp_path):
     db.upgrade(engine)
     db.upgrade(engine)
     assert set(inspect(engine).get_table_names()) == {
-        "alembic_version", "activity", "lab_users", "reviews", "patient_profiles", "cancer_cases", "reports", "report_schedules", "diagnostics", "lab_records", "validation_issues"
+        "alembic_version", "activity", "lab_users", "reviews", "patient_profiles", "cancer_cases", "reports", "report_schedules", "diagnostics", "account_security", "login_sessions", "lab_records", "validation_issues"
     }
     with pytest.raises(ValueError, match="PostgreSQL"):
         copy_sqlite(tmp_path / "demo.db", engine)
@@ -53,7 +53,7 @@ def test_postgres_copy_and_api(postgres, monkeypatch, tmp_path):
         import_csv(csv, session)
     source.dispose()
     before = path.read_bytes()
-    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0, "patient_profiles": 0, "cancer_cases": 0, "reports": 0, "report_schedules": 0, "diagnostics": 0}
+    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0, "patient_profiles": 0, "cancer_cases": 0, "reports": 0, "report_schedules": 0, "diagnostics": 0, "account_security": 0}
     with pytest.raises(ValueError, match="contains data"):
         copy_sqlite(path, postgres)
     assert path.read_bytes() == before
@@ -140,7 +140,7 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
             "file": ("linked.json", json.dumps(sample))}).status_code == 200
     source.dispose()
     counts = copy_sqlite(path, postgres)
-    assert counts["diagnostics"] == 1
+    assert counts["diagnostics"] == counts["account_security"] == 1
     assert counts["reports"] == counts["report_schedules"] == 1
     assert counts["patient_profiles"] == counts["cancer_cases"] == 1
     assert counts["lab_users"] == counts["reviews"] == 1

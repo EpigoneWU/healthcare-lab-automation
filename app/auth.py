@@ -14,11 +14,12 @@ from argon2.exceptions import VerificationError
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .models import Activity, User
+from .models import Activity, User, LoginSession, AccountSecurity
+from . import factors
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from . import db
@@ -46,15 +47,15 @@ router = APIRouter(prefix="/api", tags=["Accounts"])
 LOCAL_ROOT = Path(__file__).resolve().parent.parent
 
 
-def local_signing_key():
+def local_signing_key(filename="signing-key"):
     """Only the default project SQLite database may use this private file."""
     url = db.engine.url
     if (url.get_backend_name() != "sqlite" or not url.database
             or Path(url.database).resolve() != LOCAL_ROOT / "healthcare.db"):
         return None
     folder = LOCAL_ROOT / ".env.accounts"
-    path = folder / "signing-key"
-    if not folder.exists():
+    path = folder / filename
+    if not folder.exists() or (filename == "mfa-key" and not path.exists()):
         return None
     for entry, kind in ((folder, stat.S_ISDIR), (path, stat.S_ISREG)):
         info = entry.lstat()
@@ -88,6 +89,7 @@ class Principal:
     role: str
     user_id: int | None = None
     version: int | None = None
+    session_id: int | None = None
 
 
 def event(actor, action, target, error=None):
@@ -113,7 +115,7 @@ def require_access(request: Request, credentials: HTTPAuthorizationCredentials |
     else:
         try:
             claims = jwt.decode(token, key, algorithms=["HS256"], issuer=ISSUER, audience=AUDIENCE,
-                                options={"require": ["exp", "iat", "sub", "ver"]})
+                                options={"require": ["exp", "iat", "sub", "ver", "jti"]})
             uid = int(claims["sub"])
         except (jwt.InvalidTokenError, ValueError, TypeError):
             raise unauthorized() from None
@@ -121,7 +123,12 @@ def require_access(request: Request, credentials: HTTPAuthorizationCredentials |
             user = session.get(User, uid)
             if not user or not user.active or user.version != claims["ver"]:
                 raise unauthorized()
-            current = Principal(user.username, user.role, user.id, user.version)
+            device = session.scalar(select(LoginSession).where(
+                LoginSession.session_key == claims["jti"], LoginSession.user_id == uid,
+                LoginSession.version == user.version, LoginSession.expires > int(time())))
+            if not device:
+                raise unauthorized()
+            current = Principal(user.username, user.role, user.id, user.version, device.id)
     request.state.actor = current.name
     return current
 
@@ -139,6 +146,15 @@ def analyst(current=Depends(require_access)):
     return authorize(current, {"admin", "analyst", "legacy"})
 
 
+def importer(current=Depends(analyst)):
+    if current.role == "analyst":
+        with Session(db.engine) as session:
+            allowed = session.scalar(select(AccountSecurity.imports).where(AccountSecurity.user_id == current.user_id))
+        if allowed is False:
+            authorize(current, {"admin"})
+    return current
+
+
 def audit_reader(current=Depends(require_access)):
     return authorize(current, {"admin", "legacy"})
 
@@ -153,6 +169,10 @@ class Credentials(BaseModel):
     password: SecretStr = Field(min_length=15, max_length=128)
 
 
+class Login(Credentials):
+    code: SecretStr = Field(default=SecretStr(""), max_length=64)
+
+
 class CreateUser(Credentials):
     role: Role
 
@@ -161,6 +181,8 @@ class ChangeUser(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Role | None = None
     active: bool | None = None
+    imports: bool | None = None
+    unlock: bool = False
     password: SecretStr | None = Field(default=None, min_length=15, max_length=128)
 
 
@@ -211,26 +233,46 @@ def throttle(host):
 
 
 @router.post("/auth/login")
-def login(data: Credentials, request: Request, response: Response):
+def login(data: Login, request: Request, response: Response):
     key = signing_key()
     if not key:
         raise HTTPException(404, "Named accounts are disabled")
     throttle(request.client.host if request.client else "local")
     with Session(db.engine) as session:
+        lock_accounts(session)
+        now = int(time())
         user = session.scalar(select(User).where(User.username == data.username.lower()))
+        protection = factors.settings(session, user.id) if user and user.active else None
+        blocked = protection and factors.locked(protection, now)
         try:
             valid = hasher.verify(user.password_hash if user else _dummy, data.password.get_secret_value())
         except VerificationError:
             valid = False
-        if not user or not valid or not user.active:
-            session.add(event("@anonymous", "login", "Workspace", "Authentication failed"))
+        if protection and valid and not blocked and protection.factor:
+            supplied = data.code.get_secret_value().strip()
+            valid = factors.use_otp(protection, supplied) or factors.use_recovery(protection, supplied)
+        if not protection or not valid or blocked:
+            if protection and not blocked:
+                factors.failure(protection, now)
+                if protection.locked_until:
+                    session.add(event(user.username, "lock", "Login paused", "Too many attempts"))
+            session.add(event(user.username if protection else "@anonymous", "login", "Workspace", "Authentication failed"))
             session.commit()
             raise unauthorized()
-        now = int(time())
-        token = jwt.encode({"iss": ISSUER, "aud": AUDIENCE, "sub": str(user.id),
+        protection.failures = protection.locked_until = 0
+        session.execute(delete(LoginSession).where(LoginSession.expires <= now))
+        sid = secrets.token_urlsafe(32)
+        agent = request.headers.get("user-agent", "")
+        browser = next((name for tag, name in (("Edg/", "Edge"), ("Firefox/", "Firefox"),
+                        ("Chrome/", "Chrome"), ("Safari/", "Safari")) if tag in agent), "Other client")
+        platform = next((name for name in ("Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux")
+                         if name in agent), "Unknown OS")
+        session.add(LoginSession(user_id=user.id, version=user.version, session_key=sid,
+                                 device=f"{browser} / {platform}", expires=now + TTL))
+        token = jwt.encode({"iss": ISSUER, "aud": AUDIENCE, "sub": str(user.id), "jti": sid,
                             "iat": now, "exp": now + TTL, "ver": user.version},
                            key, algorithm="HS256")
-        result = {"access_token": token, "token_type": "bearer", "expires_in": TTL, **public(user)}
+        result = {"access_token": token, "token_type": "bearer", "expires_in": TTL, "imports": protection.imports, **public(user)}
         session.add(event(user.username, "login", "Workspace"))
         session.commit()
     response.headers["Cache-Control"] = "no-store"
@@ -249,7 +291,11 @@ def logout(current=Depends(require_access)):
 @router.get("/users")
 def users(current=Depends(admin)):
     with Session(db.engine) as session:
-        return [public(user) for user in session.scalars(select(User).order_by(User.username))]
+        states = {r.user_id: r for r in session.scalars(select(AccountSecurity))}
+        return [dict(public(u), imports=states[u.id].imports if u.id in states else True,
+                     locked=u.id in states and states[u.id].locked_until > time(),
+                     mfa=u.id in states and bool(states[u.id].factor))
+                for u in session.scalars(select(User).order_by(User.username))]
 
 
 @router.post("/users", status_code=201)
@@ -279,7 +325,16 @@ def change(user_id: int, data: ChangeUser, current=Depends(admin)):
         if data.active is not None:
             user.active = data.active
             changes.append("enabled" if data.active else "disabled")
+        if data.imports is not None or data.unlock or data.password:
+            protection = factors.settings(session, user.id)
+            if data.imports is not None:
+                protection.imports = data.imports
+                changes.append("analyst imports " + ("on" if data.imports else "off"))
+            if data.unlock or data.password:
+                protection.failures = protection.locked_until = 0
+                changes.append("unlocked")
         if data.password:
+            protection.recovery = []
             user.password_hash = hasher.hash(data.password.get_secret_value())
             changes.append("password reset")
         if not changes:
@@ -310,6 +365,8 @@ def change_password(data: PasswordChange, current=Depends(require_access)):
             raise HTTPException(403, "Current password is incorrect") from None
         if data.current_password == data.new_password:
             raise HTTPException(400, "Choose a different password")
+        protection = factors.settings(session, user.id)
+        protection.recovery = []
         user.password_hash = hasher.hash(data.new_password.get_secret_value())
         user.version = User.version + 1
         session.add(event(user.username, "password", "All sessions revoked"))

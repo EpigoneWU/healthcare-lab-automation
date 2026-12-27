@@ -1,3 +1,4 @@
+from . import security
 from . import integration
 from . import reports
 from . import registry
@@ -5,7 +6,7 @@ from . import patients
 from . import reviews
 from contextlib import asynccontextmanager
 from .auth import (configured_token, require_access, router as accounts, signing_key,
-                   check_mode, analyst, audit_reader)
+                   check_mode, analyst, importer, audit_reader)
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -109,7 +110,7 @@ def records(response: Response, status: str | None = None, limit: int = Query(10
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
 
 
-@api.post("/upload", dependencies=[Depends(analyst)])
+@api.post("/upload", dependencies=[Depends(importer)])
 async def upload_csv(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -187,7 +188,7 @@ async def process_upload(file: UploadFile, db: Session, filename: str):
             os.unlink(temp_path)
 
 
-@api.post("/fhir/import", dependencies=[Depends(analyst)])
+@api.post("/fhir/import", dependencies=[Depends(importer)])
 async def upload_fhir(file: UploadFile = File(...), db: Session = Depends(get_db)):
     name = Path((file.filename or "").replace("\\", "/")).name
     try:
@@ -342,5 +343,6 @@ registry.register(api, get_db, page)
 reports.register(api, get_db, page)
 patients.register(api, get_db)
 reviews.register(api, get_db, page)
+app.include_router(security.router)
 app.include_router(accounts)
 app.include_router(api)

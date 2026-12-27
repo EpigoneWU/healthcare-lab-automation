@@ -59,6 +59,8 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           export LAB_JWT_SECRET="$(openssl rand -hex 32)"
+          export LAB_MFA_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          echo "::add-mask::$LAB_MFA_KEY"
           export TEST_ADMIN_PASSWORD="$(openssl rand -hex 24)"
           export DATABASE_URL="sqlite:///$RUNNER_TEMP/browser.db"
           echo "::add-mask::$LAB_JWT_SECRET"

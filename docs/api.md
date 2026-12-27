@@ -1,6 +1,6 @@
 # Lab API quick reference
 
-[Linked import API](integrations.md#api) · [Report API](reports.md#api) · [Registry insights](insights.md) · [Registry API](registry.md#api) · [Patient API](patients.md#api) · [Quality metrics, review history and correction API](reviews.md#api)
+[Security API](security.md#api) · [Linked import API](integrations.md#api) · [Report API](reports.md#api) · [Registry insights](insights.md) · [Registry API](registry.md#api) · [Patient API](patients.md#api) · [Quality metrics, review history and correction API](reviews.md#api)
 
 Open [Swagger UI](http://127.0.0.1:8000/docs) on a running local server or fetch [the OpenAPI schema](http://127.0.0.1:8000/openapi.json). Use synthetic data and filenames only.
 
@@ -8,7 +8,7 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) on a running local server or fetch
 | --- | --- | --- |
 | GET | `/health` · `/ready` | Process status and database readiness respectively |
 | GET | `/api/auth/mode` | Public flag indicating whether to show the username form |
-| POST | `/api/auth/login` | JSON username and password, returns a 30-minute bearer token |
+| POST | `/api/auth/login` | JSON username, password and optional code, returns a 30-minute bearer token |
 | POST | `/api/auth/logout` | Revoke all sessions of the current named account |
 | POST | `/api/auth/password` | Current and new passwords using `current_password` and `new_password` |
 | GET / POST | `/api/users` | Admin list or create with username, password and role |

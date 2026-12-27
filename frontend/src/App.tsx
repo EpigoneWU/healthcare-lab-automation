@@ -1,3 +1,4 @@
+import Security from './Security'
 import Integrations from "./Integrations"
 import Reports from "./Reports"
 import Insights from "./Insights"
@@ -91,6 +92,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
     }
   }, [])
   const viewer = identity?.role === 'viewer'
+  const canImport = identity?.role !== 'analyst' || identity.imports !== false
   const canWrite = !isDemo && !viewer
   const [summary, setSummary] = useState<Summary | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -210,6 +212,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
           {!isDemo && identity && !viewer && <a href="#integrations">Integrations</a>}
           {!isDemo && <a href="#quality">Data quality</a>}
           {!viewer && <a href="#activity">Activity</a>}
+          {identity && <a href="#security">Security</a>}
           {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
         </div>
         {identity && <span title={identity.username}>{identity.username} · {identity.role}</span>}
@@ -238,7 +241,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
 
       {error && <p className="error">{error}</p>}
 
-      {canWrite && <section className="upload-panel">
+      {canWrite && canImport && <section className="upload-panel">
         <div>
           <h2>Upload Laboratory Data</h2>
           <p>
@@ -407,10 +410,11 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
       {!isDemo && identity && !viewer && <Registry refresh={refresh} reload={refreshData} />}
       {(isDemo || (identity && !viewer)) && <Insights refresh={refresh} />}
       {!isDemo && identity && !viewer && <Reports admin={identity.role === "admin"} refresh={refresh} />}
-      {!isDemo && identity && !viewer && <Integrations admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
+      {!isDemo && identity && !viewer && <Integrations canImport={canImport} admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
       {!isDemo && <Reviews refresh={refresh} role={identity?.role} reload={refreshData} />}
       {!viewer && <div id="activity"><Activity refresh={refresh} canAudit={identity?.role !== 'analyst'} /></div>}
       {identity?.role === 'admin' && <Accounts username={identity.username} />}
+      {identity && <Security admin={identity.role === 'admin'} />}
       {identity && <Password />}
     </main>
   )

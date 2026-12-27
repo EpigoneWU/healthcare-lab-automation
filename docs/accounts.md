@@ -55,12 +55,12 @@ docker compose up -d --build --wait web
 
 Sign in and select **Accounts**. Choose a unique username starting with an ASCII letter or digit and using 3–48 letters, digits, underscores, periods or hyphens. Names are case-insensitive. Passwords accept 15–128 characters. New accounts default to Viewer in the dashboard.
 
-Save a role change, uncheck **Active** to suspend an account or supply an optional new password. Saving revokes previous sessions. Disabling preserves audit history. An administrator cannot edit their own role or status. Keep a second administrator for recovery. Use **Change my password** for your own account.
+Save a role change, uncheck **Active** to suspend an account or supply an optional new password. Saving revokes previous sessions. Administrators can unlock accounts and restrict analyst imports. Password resets retire all recovery codes and retain any active MFA. Disabling preserves audit history. An administrator cannot edit their own role or status. Keep a second administrator for recovery. Use **Change my password** for your own account.
 
 ## Session and audit behavior
 
 - Passwords use Argon2id. The server issues 30-minute signed JWTs with issuer, audience, expiry and account version checks. Signing is restricted to HS256. Roles and enabled status are read from the database on each request.
 - The browser keeps credentials in memory. Refreshing clears the local session. Explicit sign-out revokes all sessions for that account. A request already in progress may finish.
 - The audit log covers login outcomes, logout, role denials, account changes, imports and exports. Historical rows have no inferred actor. Shared and local operations use reserved labels. Read-only record views are not logged individually. The audit table is not tamper-proof.
-- Login attempts are limited to 20 per client address per minute per API process. Configure HTTPS, trusted proxy settings and centralized limits before hosting. This portfolio demo has no MFA, self-service password recovery or compliance certification.
-- SQLite transfer includes password hashes and account data. Protect backups accordingly. Use a separate signing key for a new deployment.
+- Login attempts are limited to 20 per client address per minute per API process. Configure HTTPS, trusted proxy settings and centralized limits before hosting. Named accounts support [optional MFA, recovery and session management](security.md). This demonstration has no compliance certification.
+- SQLite transfer includes password hashes and account data. Protect backups accordingly. Use a separate signing key for a new deployment and retain the original MFA encryption key for enrolled accounts.

@@ -52,7 +52,7 @@ function Monitor() {
   </div>
 }
 
-export default function Integrations({ admin, refresh, reload }: { admin: boolean; refresh: number; reload: () => void }) {
+export default function Integrations({ canImport, admin, refresh, reload }: { canImport: boolean; admin: boolean; refresh: number; reload: () => void }) {
   const batches = usePage<Batch>(base + 'batches', refresh)
   const reports = usePage<Diagnostic>(base + 'reports', refresh)
   const [files, select] = useState<File[]>([])
@@ -101,6 +101,7 @@ export default function Integrations({ admin, refresh, reload }: { admin: boolea
     <h2>FHIR integrations</h2>
     <p>Use synthetic R4 collection Bundles. Include Patient and Observation resources in each file. DiagnosticReport is optional.</p>
     <Monitor />
+    {canImport ? <>
     <div className="profile">
       <label>Bundle files<input ref={input} type="file" multiple accept=".json,application/json,application/fhir+json"
         disabled={busy} onChange={e => { select(Array.from(e.target.files ?? [])); setResults([]) }} /></label>
@@ -115,6 +116,7 @@ export default function Integrations({ admin, refresh, reload }: { admin: boolea
     </div>
     <small>{files.length} selected · Up to 5 MiB and 500 entries per file. Each file commits separately.</small>
     <div aria-live="polite">{results.map((line, i) => <p key={i}>{line}</p>)}</div>
+    </> : <p>Imports disabled by an administrator.</p>}
     <h3>Diagnostic reports</h3>
     {reports.ready && !reports.rows.length && <p>No linked reports yet.</p>}
     {reports.rows.map(row => <details key={row.id}>

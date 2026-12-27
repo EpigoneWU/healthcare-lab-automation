@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from . import fhir
-from .auth import authorize
+from .auth import authorize, importer
 from .models import Activity, Diagnostic, LabRecord, PatientProfile, utc_now
 from .patients import reader, utc
 from .pipeline import save_record, record_failure
@@ -147,7 +147,7 @@ def register(api, get_db, page, max_bytes):
     def example():
         return sample()
 
-    @api.post("/integration/import")
+    @api.post("/integration/import", dependencies=[Depends(importer)])
     async def upload(file: UploadFile = File(...), mapping: Literal["id", "profile"] = "id",
                      current=Depends(reader), db=Depends(get_db)):
         name = "linked-bundle.json"

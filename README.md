@@ -8,7 +8,7 @@ A lab sends the same file twice. Which results should count, and how can a revie
 
 [Linked FHIR imports](docs/integrations.md) · [Reporting centre](docs/reports.md) · [Interactive registry insights](docs/insights.md) · [Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
-[Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
+[Optional MFA and recovery](docs/security.md) · [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
 > **Synthetic data only.** A passing result satisfies the demonstration rules. It carries no clinical interpretation.
 
@@ -177,13 +177,14 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 - `cancer_cases` keeps synthetic registrations and ordered stage, treatment and follow-up events.
 - `patient_profiles` stores optional synthetic details by exact patient ID.
 - `reviews` stores versioned corrections, reasons, actors, timestamps and validation findings.
+- `account_security` stores optional account protections. `login_sessions` tracks revocable named sessions.
 - `lab_users`: case-insensitive usernames, Argon2id hashes, roles, active status and session versions.
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.
 - `activity`: import attempts and generated exports.
 - `validation_issues`: relationship to record, issue code, explanation.
 
 ## Roadmap
-- **Phase 2**: Multi-factor authentication and account recovery.
+- **Phase 2**: Passkey support and additional account notification options.
 - **Phase 3**: Scheduled reports and deployment monitoring.
 - **Phase 4**: Additional LOINC mappings and source-specific version handling.
 

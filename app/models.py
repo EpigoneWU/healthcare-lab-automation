@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
 
@@ -123,3 +123,25 @@ class Diagnostic(Base):
     status: Mapped[str] = mapped_column(String(20))
     label: Mapped[str] = mapped_column(String(160))
     sources: Mapped[list] = mapped_column(JSON)
+
+
+class AccountSecurity(Base):
+    __tablename__ = "account_security"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("lab_users.id"), unique=True)
+    factor: Mapped[str | None] = mapped_column(Text)
+    last_step: Mapped[int] = mapped_column(default=-1)
+    recovery: Mapped[list] = mapped_column(JSON, default=list)
+    failures: Mapped[int] = mapped_column(default=0)
+    locked_until: Mapped[int] = mapped_column(BigInteger, default=0)
+    imports: Mapped[bool] = mapped_column(default=True)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("lab_users.id"))
+    version: Mapped[int]
+    session_key: Mapped[str] = mapped_column(String(64), unique=True)
+    device: Mapped[str] = mapped_column(String(160))
+    expires: Mapped[int] = mapped_column(BigInteger)

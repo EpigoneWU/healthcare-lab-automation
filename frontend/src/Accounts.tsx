@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Identity } from './Access'
 import { request } from './api'
 
-type User = Identity & { id: number; active: boolean }
+type User = Identity & { id: number; active: boolean; locked: boolean; mfa: boolean }
 
 function roles() {
   return <><option value="viewer">Viewer</option><option value="analyst">Analyst</option><option value="admin">Admin</option></>
@@ -30,7 +30,7 @@ export default function Accounts({ username }: { username: string }) {
     if (!values.get('password')) values.delete('password')
     const payload = {
       ...Object.fromEntries(values),
-      ...(user ? { active: values.has('active') } : {}),
+      ...(user ? { active: values.has('active'), imports: values.has('imports'), unlock: values.has('unlock') } : {}),
     }
     setBusy(true)
     try {
@@ -63,11 +63,13 @@ export default function Accounts({ username }: { username: string }) {
     </form>
     <p role="status">{message}</p>
     {users.map(user => <div className="account-row" key={user.id + '-' + revision}>
-      <strong>{user.username}</strong>
+      <strong>{user.username} · MFA {user.mfa ? 'on' : 'off'}{user.locked ? ' · Locked' : ''}</strong>
       {user.username === username ? <span>Admin · You</span> : (
         <form onSubmit={event => { event.preventDefault(); void save(event.currentTarget, user) }}>
           <select aria-label={'Role for ' + user.username} name="role" defaultValue={user.role}>{roles()}</select>
           <label><input type="checkbox" name="active" defaultChecked={user.active} /> Active</label>
+          <label><input type="checkbox" name="imports" defaultChecked={user.imports} /> Allow analyst imports</label>
+          {user.locked && <label><input type="checkbox" name="unlock" /> Unlock</label>}
           <input type="password" name="password" autoComplete="new-password" minLength={15} maxLength={128}
             aria-label={'Reset password for ' + user.username} placeholder="Optional new password" />
           <button disabled={busy}>Save changes</button>
