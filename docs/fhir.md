@@ -2,6 +2,8 @@
 
 This adapter reads a numeric subset of [HL7 R4 Observation](https://hl7.org/fhir/R4/observation.html) and [Bundle](https://hl7.org/fhir/R4/bundle.html). It does not implement a FHIR server, clinical interpretation, patient matching or full profile validation. Use fictional data only.
 
+For linked Patient, Observation and DiagnosticReport collections, use the separate [Integrations workspace](integrations.md).
+
 ## Try a round trip
 
 Start the application as described in the [README](../README.md). Use the dashboard file picker to upload [the sample](../data/synthetic_observations.json). On an empty database, expect two valid imports. Select **Export valid (FHIR)** and upload the downloaded JSON again. Both records should be skipped as duplicates. The audit log shows the import and export counts.

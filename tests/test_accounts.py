@@ -459,3 +459,97 @@ def test_report_utc_boundaries_and_immutable_counts(workspace):
         assert book["Laboratory"]["B5"].value == valid
         assert book["Summary"]["B5"].value == valid
         assert book["Summary"]["C5"].value == 2
+
+
+def test_linked_integration_permissions_and_replay(workspace):
+    import json
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("viewer", "analyst"):
+        add(client, owner, role, password)
+    viewer = headers(client, "viewer", password)
+    analyst = headers(client, "analyst", password)
+    base = "/api/integration/"
+    for endpoint in ("status", "example", "batches", "reports"):
+        assert client.get(base + endpoint).status_code == 401
+        assert client.get(base + endpoint, headers=viewer).status_code == 403
+    assert client.get(base + "status", headers=analyst).json()["codes"]["718-7"] == "HEMOGLOBIN"
+    doc = client.get(base + "example", headers=analyst).json()
+    doc["entry"].reverse()
+    files = {"file": ("sample.json", json.dumps(doc))}
+    assert client.post(base + "import", files=files, headers=viewer).status_code == 403
+    assert client.post(base + "import?mapping=profile", files=files, headers=analyst).status_code == 403
+    assert client.post(base + "import", files=files, headers=analyst).json() == dict(
+        imported=2, invalid=0, skipped_duplicates=0, patients=1, profiles=0, reports=1)
+    assert client.get("/api/patients", headers=owner).json()["patients"][0]["birth_year"] is None
+    replay = client.post(base + "import?mapping=profile", files=files, headers=owner).json()
+    assert replay["skipped_duplicates"] == 2 and replay["reports"] == 0 and replay["profiles"] == 1
+    person, = client.get("/api/patients", headers=owner).json()["patients"]
+    assert person["birth_year"] == 1990
+    report, = client.get(base + "reports", headers=analyst).json()
+    assert report["patient"] == "DEMO-16" and report["results"][0]["record"]["result"] == "84"
+    assert client.get(base + "batches?limit=1", headers=analyst).headers["X-Total-Count"] == "2"
+    doc["entry"][1]["resource"]["valueQuantity"]["value"] = 99
+    res = client.post(base + "import", files={"file": ("conflict.json", json.dumps(doc))}, headers=owner)
+    assert res.status_code == 422 and "conflicts" in res.text
+    assert client.get("/api/summary", headers=owner).json()["total_records"] == 2
+
+
+def test_linked_batch_rollback_and_result_isolation(workspace):
+    import json
+    from app.models import LabRecord
+    client, password = workspace
+    client.headers.update(headers(client, "owner", password))
+    base = "/api/integration/"
+    doc = client.get(base + "example").json()
+    report = doc["entry"][-1]["resource"]
+    report["subject"] = {"reference": "Patient/OTHER"}
+
+    def upload():
+        return client.post(base + "import?mapping=profile", files={"file": ("panel.json", json.dumps(doc))})
+
+    assert upload().status_code == 422
+    assert client.get("/api/summary").json()["total_records"] == 0
+    assert not client.get(base + "reports").json()
+    event, = client.get(base + "batches").json()
+    assert "Entry 4" in event["error"] and event["actor"] == "owner"
+    report["subject"]["reference"] = "Patient/DEMO-16"
+    report["result"][0]["reference"] = "Observation/missing"
+    assert upload().status_code == 422
+    report["result"][0]["reference"] = "Observation/demo16-2339-0"
+    doc["entry"][1]["resource"]["valueQuantity"]["value"] = -1
+    assert upload().json()["invalid"] == 1
+    with Session(db.engine) as session:
+        session.get(LabRecord, 1).patient_id = "CHANGED"
+        session.commit()
+    links = client.get(base + "reports").json()[0]["results"]
+    assert links[0]["record"] is None and links[1]["record"]["test"] == "HEMOGLOBIN"
+
+
+def test_linked_import_limits_and_existing_profile(workspace):
+    import json
+    client, password = workspace
+    client.headers.update(headers(client, "owner", password))
+    base = "/api/integration/"
+    doc = client.get(base + "example").json()
+
+    def send(payload):
+        return client.post(base + "import?mapping=profile",
+                           files={"file": ("demo.json", payload)})
+
+    assert send(b"{" + b" " * (5 * 1024 * 1024)).status_code == 413
+    assert send(b"{").status_code == 422
+    assert send(json.dumps({**doc, "entry": doc["entry"] * 126})).status_code == 422
+    assert send(json.dumps({**doc, "entry": doc["entry"] * 2})).status_code == 422
+    patient = doc["entry"][0]["resource"]
+    patient["birthDate"] = "1990-02-30"
+    assert send(json.dumps(doc)).status_code == 422
+    assert client.get("/api/summary").json()["total_records"] == 0
+    patient["birthDate"] = "1990-02-01"
+    assert send(json.dumps(doc)).json()["profiles"] == 1
+    patient["birthDate"] = "1980"
+    assert send(json.dumps(doc)).json()["profiles"] == 0
+    assert client.get("/api/patients").json()["patients"][0]["birth_year"] == 1990
+    doc["entry"][-1]["resource"]["code"]["text"] = "Changed"
+    assert send(json.dumps(doc)).status_code == 422
+    assert client.get(base + "reports").json()[0]["label"] == "Synthetic panel"

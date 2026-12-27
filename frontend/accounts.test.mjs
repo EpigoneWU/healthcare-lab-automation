@@ -14,7 +14,7 @@ try {
     await page.getByText('Lab data quality', { exact: true }).waitFor()
   }
   await login('owner', process.env.TEST_ADMIN_PASSWORD)
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('.upload-panel input[type=file]').setInputFiles({
     name: 'review.csv', mimeType: 'text/csv',
     buffer: Buffer.from('source_id,patient_id,test_code,result,unit\nTEST-1,P1,GLUCOSE,pending,mg/dL\nTEST-2,P1,GLUCOSE,82,mg/dL\n'),
   })
@@ -89,6 +89,22 @@ try {
   await reports.getByText('Automatic reports').click()
   await reports.getByRole('button', { name: 'Enable monthly' }).click()
   await reports.getByText('Schedule updated.').waitFor()
+  const integration = page.locator('#integrations')
+  await integration.getByText('Local API connected').waitFor()
+  await integration.getByText('Load API example').click()
+  await integration.getByText(/Preview only/).waitFor()
+  await integration.getByLabel('Patient mapping').selectOption('profile')
+  await integration.getByText('Import selected files').click()
+  await integration.getByText(/2 new results/).waitFor()
+  await integration.locator('summary').filter({ hasText: 'panel-16' }).click()
+  await integration.getByText(/GLUCOSE · 84 · mg/).waitFor()
+  await integration.locator('input[type=file]').setInputFiles([
+    { name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{') },
+    { name: 'empty.json', mimeType: 'application/json', buffer: Buffer.from('{}') },
+  ])
+  await integration.getByText('Import selected files').click()
+  await integration.locator('article').filter({ hasText: 'Malformed UTF-8 JSON' }).waitFor()
+  await integration.locator('article').filter({ hasText: 'Expected a collection Bundle' }).waitFor()
   await page.getByLabel('New username').fill('reader')
   await page.getByLabel('New password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
@@ -97,7 +113,7 @@ try {
   await page.getByRole('button', { name: 'Sign out' }).click()
   await login('reader', password)
   await page.getByText('reader · viewer').waitFor()
-  assert.equal(await page.locator('#accounts, #activity, #patients, #registry, #insights, #reports, .revision, input[type=file], .controls button').count(), 0)
+  assert.equal(await page.locator('#accounts, #activity, #patients, #registry, #insights, #reports, #integrations, .revision, input[type=file], .controls button').count(), 0)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByRole('button', { name: 'Sign in' }).waitFor()
 } finally {

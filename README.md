@@ -6,7 +6,7 @@ A lab sends the same file twice. Which results should count, and how can a revie
 
 **Python · FastAPI · SQLAlchemy · SQLite / PostgreSQL · React · TypeScript · Docker · GitHub Actions**
 
-[Reporting centre](docs/reports.md) · [Interactive registry insights](docs/insights.md) · [Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
+[Linked FHIR imports](docs/integrations.md) · [Reporting centre](docs/reports.md) · [Interactive registry insights](docs/insights.md) · [Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
 [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
@@ -172,6 +172,7 @@ Restart the API or run the CLI to create the activity table alongside existing r
 Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs the backend, frontend and container jobs on pushes, pull requests and manual dispatch.
 
 ## Main tables
+- `diagnostics` stores report metadata and ordered links to imported results.
 - `reports` stores frozen aggregate snapshots and `report_schedules` stores optional recurrence settings.
 - `cancer_cases` keeps synthetic registrations and ordered stage, treatment and follow-up events.
 - `patient_profiles` stores optional synthetic details by exact patient ID.

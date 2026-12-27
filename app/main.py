@@ -1,3 +1,4 @@
+from . import integration
 from . import reports
 from . import registry
 from . import patients
@@ -336,6 +337,7 @@ def mode():
     return {"accounts": signing_key() is not None}
 
 
+integration.register(api, get_db, page, MAX_UPLOAD_SIZE)
 registry.register(api, get_db, page)
 reports.register(api, get_db, page)
 patients.register(api, get_db)

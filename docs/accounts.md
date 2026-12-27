@@ -8,6 +8,8 @@ Use personal accounts for named audit events and role-based access. Keep all rec
 | Change own password and sign out | Yes | Yes | Yes |
 | Import CSV or FHIR and download exports | — | Yes | Yes |
 | Import history and scheduled jobs | — | Yes | Yes |
+| Linked FHIR imports, diagnostic reports and batch history | — | Yes | Yes |
+| Create missing profiles from Patient.birthDate | — | — | Yes |
 | Create, list and download aggregate reports | — | Yes | Yes |
 | Enable or disable recurring reports | — | — | Yes |
 | Workspace registry insights | — | Yes | Yes |

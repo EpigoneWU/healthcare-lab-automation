@@ -113,3 +113,13 @@ class Schedule(Base):
     next_run: Mapped[date | None]
     version: Mapped[int] = mapped_column(default=1)
     __mapper_args__ = {"version_id_col": version}
+
+
+class Diagnostic(Base):
+    __tablename__ = "diagnostics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    external_id: Mapped[str] = mapped_column(String(64), unique=True)
+    patient_id: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20))
+    label: Mapped[str] = mapped_column(String(160))
+    sources: Mapped[list] = mapped_column(JSON)
