@@ -70,6 +70,7 @@ function details(row: EventRow) {
   if (row.channel === 'account') return 'Completed'
   switch (row.action) {
     case "review": return "Record review"
+    case "profile": return "Synthetic profile updated"
     case 'backup': return 'Backup verified'
     case 'email': return 'Alert sent'
     case 'quality': return `${row.invalid} of ${row.imported} invalid · ${(100 * row.invalid / row.imported).toFixed(1)}%`

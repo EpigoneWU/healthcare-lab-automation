@@ -1,3 +1,4 @@
+from . import patients
 from . import reviews
 from contextlib import asynccontextmanager
 from .auth import (configured_token, require_access, router as accounts, signing_key,
@@ -333,6 +334,7 @@ def mode():
     return {"accounts": signing_key() is not None}
 
 
+patients.register(api, get_db)
 reviews.register(api, get_db, page)
 app.include_router(accounts)
 app.include_router(api)

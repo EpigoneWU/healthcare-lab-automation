@@ -70,3 +70,13 @@ class Review(Base):
     issues: Mapped[list] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     original_key: Mapped[str | None] = mapped_column(Text, unique=True)
+
+
+class PatientProfile(Base):
+    __tablename__ = "patient_profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[str] = mapped_column(Text, unique=True)
+    alias: Mapped[str] = mapped_column(String(80))
+    birth_year: Mapped[int | None]
+    version: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": version}

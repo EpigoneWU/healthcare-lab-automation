@@ -1,3 +1,4 @@
+import Patients from "./Patients"
 import Reviews from "./Reviews"
 import Password from './Password'
 import Accounts from './Accounts'
@@ -182,6 +183,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
       <nav className="mast" aria-label="Dashboard navigation">
         <div className="wordmark"><FlaskConical size={22} /> Healthcare Lab</div>
         <a href="#records">Records</a>
+        {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
         {!isDemo && <a href="#quality">Data quality</a>}
         {!viewer && <a href="#activity">Activity</a>}
         {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
@@ -376,6 +378,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
         </div>
         {page.pager}
       </section>
+      {!isDemo && identity && !viewer && <Patients admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
       {!isDemo && <Reviews refresh={refresh} role={identity?.role} reload={refreshData} />}
       {!viewer && <div id="activity"><Activity refresh={refresh} canAudit={identity?.role !== 'analyst'} /></div>}
       {identity?.role === 'admin' && <Accounts username={identity.username} />}

@@ -16,7 +16,7 @@ try {
   await login('owner', process.env.TEST_ADMIN_PASSWORD)
   await page.locator('input[type=file]').setInputFiles({
     name: 'review.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('source_id,patient_id,test_code,result,unit\nTEST-1,P1,GLUCOSE,pending,mg/dL\n'),
+    buffer: Buffer.from('source_id,patient_id,test_code,result,unit\nTEST-1,P1,GLUCOSE,pending,mg/dL\nTEST-2,P1,GLUCOSE,82,mg/dL\n'),
   })
   await page.getByRole('button', { name: 'Upload & Validate' }).click()
   const review = page.locator('.revision')
@@ -35,6 +35,20 @@ try {
   await review.locator('h3').filter({ hasText: 'Approved' }).waitFor()
   await review.locator('summary').click()
   await review.getByText('Result: pending → 75').waitFor()
+  const patients = page.locator('#patients')
+  await patients.locator('.patient-row').click()
+  await patients.getByText('Patient timeline', { exact: true }).waitFor()
+  await patients.locator('.recharts-line-curve').waitFor({ state: 'attached' })
+  await patients.getByText(/Correction approved/).waitFor()
+  assert.equal(await patients.locator('.lab-event').count(), 2)
+  await patients.getByLabel('Synthetic alias').fill('Demo Pilot')
+  await patients.getByLabel('Birth year').fill('1990')
+  await patients.getByRole('button', { name: 'Save profile' }).click()
+  await patients.locator('.patient-row').filter({ hasText: 'Demo Pilot' }).waitFor()
+  await patients.getByLabel('Find patient').fill('absent')
+  await patients.getByText('No matching patients.').waitFor()
+  await patients.getByLabel('Find patient').fill('Pilot')
+  await patients.locator('.patient-row').waitFor()
   await page.getByLabel('New username').fill('reader')
   await page.getByLabel('New password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
@@ -43,7 +57,7 @@ try {
   await page.getByRole('button', { name: 'Sign out' }).click()
   await login('reader', password)
   await page.getByText('reader · viewer').waitFor()
-  assert.equal(await page.locator('#accounts, #activity, .revision, input[type=file], .controls button').count(), 0)
+  assert.equal(await page.locator('#accounts, #activity, #patients, .revision, input[type=file], .controls button').count(), 0)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByRole('button', { name: 'Sign in' }).waitFor()
 } finally {

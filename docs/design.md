@@ -60,6 +60,13 @@ erDiagram
         datetime created_at
         text original_key UK
     }
+    patient_profiles {
+        int id PK
+        text patient_id UK
+        string alias
+        int birth_year
+        int version
+    }
     lab_records {
         int id PK
         text source_id UK
@@ -102,7 +109,7 @@ erDiagram
     }
 ```
 
-Issues and reviews reference records. Each review version is unique within its record. A record can fail multiple checks. Counting issue rows would overstate the number of invalid records. Activity captures operation totals, with an optional actor label. There is no per-record link to a batch or user. See [SQLAlchemy models](../app/models.py) for exact types.
+The [patient directory](patients.md) joins optional profiles by exact patient ID without a foreign key. Issues and reviews reference records. Each review version is unique within its record. A record can fail multiple checks. Counting issue rows would overstate the number of invalid records. Activity captures operation totals, with an optional actor label. There is no per-record link to a batch or user. See [SQLAlchemy models](../app/models.py) for exact types.
 
 ## Three design choices
 

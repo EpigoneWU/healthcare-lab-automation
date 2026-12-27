@@ -1,6 +1,6 @@
 # Lab API quick reference
 
-[Quality metrics, review history and correction API](reviews.md#api)
+[Patient API](patients.md#api) · [Quality metrics, review history and correction API](reviews.md#api)
 
 Open [Swagger UI](http://127.0.0.1:8000/docs) on a running local server or fetch [the OpenAPI schema](http://127.0.0.1:8000/openapi.json). Use synthetic data and filenames only.
 

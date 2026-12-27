@@ -252,3 +252,62 @@ def test_review_fhir_round_trip(workspace):
     assert result["code"]["coding"][0]["code"] == obs["code"]["coding"][0]["code"]
     assert result["valueQuantity"]["value"] == 12
     assert client.get("/api/audit").json()[1]["action"] == "review"
+
+
+def test_patient_directory_and_permissions(workspace):
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("viewer", "analyst"):
+        add(client, owner, role, password)
+    analyst = headers(client, "analyst", password)
+    viewer = headers(client, "viewer", password)
+    base = "/api/patients"
+    details = dict(patient_id="P1", alias="Fixture_1", birth_year=1990, version=0)
+    assert client.get(base).status_code == 401
+    for path in (base, base + "/history?patient_id=P1"):
+        assert client.get(path, headers=viewer).status_code == 403
+    for role in (viewer, analyst):
+        assert client.put(base + "/profile", headers=role, json=details).status_code == 403
+    client.headers.update(owner)
+    assert client.get(base).json() == {"missing": 0, "detached": 0, "patients": []}
+    assert client.put(base + "/profile", json=details).status_code == 404
+    data = (b"source_id,patient_id,test_code,result,unit\n"
+            b"A,P1,GLUCOSE,80,mg/dL\nB,P1,GLUCOSE,85,mg/dL\nC,P1,GLUCOSE,-1,mg/dL\n"
+            b"D,p1,GLUCOSE,90,mg/dL\nE,,GLUCOSE,1,mg/dL\nF,P1,HEMOGLOBIN,11,g/dL\n")
+    assert client.post("/api/upload", files={"file": ("history.csv", data)}).status_code == 200
+    response = client.get(base + "?limit=1", headers=analyst)
+    assert response.headers["X-Total-Count"] == "2" and response.json()["missing"] == 1
+    assert client.get(base + "?status=valid").json()["patients"][0]["patient_id"] == "p1"
+    row, = client.get(base + "?status=invalid").json()["patients"]
+    assert (row["patient_id"], row["total"], row["invalid"]) == ("P1", 4, 1)
+    assert client.put(base + "/profile", json={**details, "birth_year": 9999}).status_code == 422
+    assert client.put(base + "/profile", json=details).json() == {"version": 1}
+    assert client.put(base + "/profile", json=details).status_code == 409
+    assert client.get(base + "?search=%25").json()["patients"] == []
+    found, = client.get(base + "?search=fixture_").json()["patients"]
+    assert found["birth_year"] == 1990
+    assert client.get("/api/audit").json()[0]["action"] == "profile"
+    result = client.get(base + "/history?patient_id=P1&limit=2", headers=analyst).json()
+    assert result["total"] == 4 and [p["result"] for p in result["points"]] == ["80", "85", "11"]
+    assert [e["source"] for e in result["rows"]] == ["F", "C"]
+    assert result["rows"][1]["issues"]
+    assert client.get(base + "/history?patient_id=unknown").status_code == 404
+    assert client.get(base + "/history?patient_id=%20").status_code == 422
+
+
+def test_patient_link_follows_approval(workspace):
+    client, password = workspace
+    client.headers.update(headers(client, "owner", password))
+    data = b"source_id,patient_id,test_code,result,unit\nA,OLD,GLUCOSE,-1,mg/dL\n"
+    client.post("/api/upload", files={"file": ("link.csv", data)})
+    assert client.put("/api/patients/profile", json=dict(
+        patient_id="OLD", alias="Previous", birth_year=None, version=0)).status_code == 200
+    for v, action in enumerate(["start", "correct", "validate", "approve"]):
+        assert client.get("/api/patients/history?patient_id=OLD").status_code == 200
+        changes = {"patient_id": "NEW", "result": "15"} if action == "correct" else {}
+        assert client.post("/api/reviews/1", json=dict(
+            version=v, action=action, reason="Verify link", changes=changes)).status_code == 200
+    assert client.get("/api/patients/history?patient_id=OLD").status_code == 404
+    directory = client.get("/api/patients").json()
+    assert directory["detached"] == 1 and directory["patients"][0]["alias"] == ""
+    assert client.get("/api/patients/history?patient_id=NEW").json()["rows"][0]["approved"]

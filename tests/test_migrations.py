@@ -16,7 +16,7 @@ def test_sqlite_upgrade(tmp_path):
     db.upgrade(engine)
     db.upgrade(engine)
     assert set(inspect(engine).get_table_names()) == {
-        "alembic_version", "activity", "lab_users", "reviews", "lab_records", "validation_issues"
+        "alembic_version", "activity", "lab_users", "reviews", "patient_profiles", "lab_records", "validation_issues"
     }
     with pytest.raises(ValueError, match="PostgreSQL"):
         copy_sqlite(tmp_path / "demo.db", engine)
@@ -53,7 +53,7 @@ def test_postgres_copy_and_api(postgres, monkeypatch, tmp_path):
         import_csv(csv, session)
     source.dispose()
     before = path.read_bytes()
-    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0}
+    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0, "patient_profiles": 0}
     with pytest.raises(ValueError, match="contains data"):
         copy_sqlite(path, postgres)
     assert path.read_bytes() == before
@@ -126,10 +126,13 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
         client.headers["Authorization"] = "Bearer " + old
         file = b"source_id,patient_id,test_code,result,unit\nSRC,P,GLUCOSE,-1,mg/dL\n"
         assert client.post("/api/upload", files={"file": ("test.csv", file)}).status_code == 200
+        assert client.put("/api/patients/profile", json=dict(
+            patient_id="P", alias="Transfer", birth_year=1980, version=0)).status_code == 200
         assert client.post("/api/reviews/1", json={
             "action": "start", "reason": "Check", "version": 0}).status_code == 200
     source.dispose()
     counts = copy_sqlite(path, postgres)
+    assert counts["patient_profiles"] == 1
     assert counts["lab_users"] == counts["reviews"] == 1
     monkeypatch.setattr(db, "engine", postgres)
     monkeypatch.setattr(main, "SessionLocal", sessionmaker(postgres, autoflush=False))
@@ -140,6 +143,8 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
         assert client.get("/api/users").json()[0]["username"] == "owner"
         assert client.post("/api/users", json={**credentials, "username": "member", "role": "viewer"}).status_code == 201
         assert client.patch("/api/users/2", json={"active": False}).status_code == 200
+        assert client.get("/api/patients").json()["patients"][0]["alias"] == "Transfer"
+        assert client.get("/api/patients/history?patient_id=P").json()["total"] == 1
         assert client.get("/api/reviews").json()[0]["history"][0]["actor"] == "owner"
         for version, action in enumerate(["correct", "validate", "approve"], 1):
             command = {"action": action, "reason": "Verify migration", "version": version}
