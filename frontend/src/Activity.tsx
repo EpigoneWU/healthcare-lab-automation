@@ -71,6 +71,7 @@ function details(row: EventRow) {
   switch (row.action) {
     case "review": return "Record review"
     case "profile": return "Synthetic profile updated"
+    case "registry": return "Registry updated"
     case 'backup': return 'Backup verified'
     case 'email': return 'Alert sent'
     case 'quality': return `${row.invalid} of ${row.imported} invalid · ${(100 * row.invalid / row.imported).toFixed(1)}%`

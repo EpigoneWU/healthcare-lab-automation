@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
@@ -78,5 +78,17 @@ class PatientProfile(Base):
     patient_id: Mapped[str] = mapped_column(Text, unique=True)
     alias: Mapped[str] = mapped_column(String(80))
     birth_year: Mapped[int | None]
+    version: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": version}
+
+
+class CancerCase(Base):
+    __tablename__ = "cancer_cases"
+    __table_args__ = (UniqueConstraint("patient_id", "category", "diagnosed"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(40))
+    diagnosed: Mapped[date]
+    events: Mapped[list] = mapped_column(JSON)
     version: Mapped[int] = mapped_column(default=1)
     __mapper_args__ = {"version_id_col": version}

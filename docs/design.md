@@ -60,6 +60,14 @@ erDiagram
         datetime created_at
         text original_key UK
     }
+    cancer_cases {
+        int id PK
+        text patient_id
+        string category
+        date diagnosed
+        json events
+        int version
+    }
     patient_profiles {
         int id PK
         text patient_id UK
@@ -109,7 +117,7 @@ erDiagram
     }
 ```
 
-The [patient directory](patients.md) joins optional profiles by exact patient ID without a foreign key. Issues and reviews reference records. Each review version is unique within its record. A record can fail multiple checks. Counting issue rows would overstate the number of invalid records. Activity captures operation totals, with an optional actor label. There is no per-record link to a batch or user. See [SQLAlchemy models](../app/models.py) for exact types.
+The [case register](registry.md) retains the original patient ID and checks current linkage without cascading changes. The [patient directory](patients.md) joins optional profiles by exact patient ID without a foreign key. Issues and reviews reference records. Each review version is unique within its record. A record can fail multiple checks. Counting issue rows would overstate the number of invalid records. Activity captures operation totals, with an optional actor label. There is no per-record link to a batch or user. See [SQLAlchemy models](../app/models.py) for exact types.
 
 ## Three design choices
 

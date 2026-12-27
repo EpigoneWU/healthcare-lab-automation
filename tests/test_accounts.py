@@ -311,3 +311,60 @@ def test_patient_link_follows_approval(workspace):
     directory = client.get("/api/patients").json()
     assert directory["detached"] == 1 and directory["patients"][0]["alias"] == ""
     assert client.get("/api/patients/history?patient_id=NEW").json()["rows"][0]["approved"]
+
+
+def test_registry_cohort_and_roles(workspace):
+    import csv
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("analyst", "viewer"):
+        add(client, owner, role, password)
+    analyst = headers(client, "analyst", password)
+    viewer = headers(client, "viewer", password)
+    path = "/api/registry"
+    annual = path + "/annual?year=2023"
+    case = dict(patient_id="P", category="Lung", diagnosed="2023-01-01", stage="II")
+    assert client.get(path).status_code == 401
+    for url in (path, annual, annual + "&download=true"):
+        assert client.get(url, headers=viewer).status_code == 403
+    assert client.post(path, json=case, headers=viewer).status_code == 403
+    client.headers.update(analyst)
+    assert client.get(annual).json()["total"]["completion"]["percent"] is None
+    assert client.post(path, json=case).status_code == 404
+    data = b"source_id,patient_id,test_code,result,unit\nA,P,GLUCOSE,1,mg/dL\n"
+    assert client.post("/api/upload", files={"file": ("link.csv", data)}).status_code == 200
+    assert client.post(path, json={**case, "category": "Other"}).status_code == 422
+    assert client.post(path, json=case).status_code == 201
+    assert client.post(path, json=case).status_code == 409
+    assert client.post(path, json={**case, "category": "Breast"}).status_code == 201
+
+    def add_event(version, action, day="2023-01-02", cid=1, status=200, **extra):
+        response = client.post(f"{path}/{cid}/events", json=dict(
+            version=version, action=action, day=day, **extra))
+        assert response.status_code == status, response.text
+
+    add_event(1, "Completed", status=409)
+    add_event(1, "Stage updated", "2022-12-01", stage="III", status=422)
+    add_event(1, "Stage updated", stage="III")
+    add_event(1, "Treatment started", treatment="Other", status=409)
+    add_event(2, "Treatment started", status=422)
+    add_event(2, "Treatment started", treatment="Surgery")
+    add_event(3, "Completed")
+    add_event(4, "Follow-up scheduled", due="2023-01-01", status=422)
+    add_event(4, "Follow-up scheduled", due="2023-02-01")
+    add_event(5, "Follow-up attended", "2023-02-01")
+    add_event(6, "Follow-up scheduled", "2023-02-01", due="2023-12-01")
+    add_event(7, "Follow-up attended", "2024-01-02")
+    add_event(1, "Treatment started", cid=2, treatment="Radiotherapy")
+    add_event(2, "Transferred", cid=2)
+    result = client.get(annual).json()
+    assert len(result["groups"]) == 11
+    for key in ("completion", "retention", "followup"):
+        assert result["total"][key] == {"n": 1, "d": 2, "percent": 50}
+    row, = client.get(path + "?category=Lung&patient=p").json()["rows"]
+    assert row["stage"] == "III" and row["events"][-1]["actor"] == "analyst"
+    report = client.get(annual + "&download=true")
+    rows = list(csv.reader(report.text.splitlines()))
+    assert len(rows) == 13 and rows[-1][2:4] == ["Total", "2"]
+    assert "analyst" not in report.text
+    assert client.get("/api/audit", headers=owner).json()[0]["channel"] == "registry"

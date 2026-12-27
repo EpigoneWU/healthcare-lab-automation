@@ -6,7 +6,7 @@ A lab sends the same file twice. Which results should count, and how can a revie
 
 **Python · FastAPI · SQLAlchemy · SQLite / PostgreSQL · React · TypeScript · Docker · GitHub Actions**
 
-[Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
+[Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
 [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
@@ -170,6 +170,7 @@ Restart the API or run the CLI to create the activity table alongside existing r
 Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg driver for the migration integration test (otherwise skipped). CI supplies PostgreSQL 17. Run `python -m pytest -q` from the repository root. API tests use temporary SQLite databases. In `frontend/`, run `npm run lint` and `npm run build` after installation. GitHub Actions runs the backend, frontend and container jobs on pushes, pull requests and manual dispatch.
 
 ## Main tables
+- `cancer_cases` keeps synthetic registrations and ordered stage, treatment and follow-up events.
 - `patient_profiles` stores optional synthetic details by exact patient ID.
 - `reviews` stores versioned corrections, reasons, actors, timestamps and validation findings.
 - `lab_users`: case-insensitive usernames, Argon2id hashes, roles, active status and session versions.
