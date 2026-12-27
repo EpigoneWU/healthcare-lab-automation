@@ -77,10 +77,10 @@ function EventForm({ row, data, save, busy }: { row: Case; data: Directory; save
     const fields = Object.fromEntries(new FormData(e.currentTarget))
     void save('/' + row.id + '/events', { ...fields, action, day, version: row.version })
   }}>
-    <label>Case event<select value={action} onChange={e => choose(e.target.value)}>{options(row.actions)}</select></label>
+    <label>Case event<select aria-label="Case event" value={action} onChange={e => choose(e.target.value)}>{options(row.actions)}</select></label>
     <label>Event date<input required type="date" min={row.events.at(-1)?.day} max={data.today} value={day} onChange={e => setDay(e.target.value)} /></label>
-    {action === 'Stage updated' && <label>New stage<select name="stage" required><option value="">Choose</option>{options(data.stages)}</select></label>}
-    {action === 'Treatment started' && <label>Treatment type<select name="treatment" required><option value="">Choose</option>{options(data.treatments)}</select></label>}
+    {action === 'Stage updated' && <label>New stage<select aria-label="New stage" name="stage" required><option value="">Choose</option>{options(data.stages)}</select></label>}
+    {action === 'Treatment started' && <label>Treatment type<select aria-label="Treatment type" name="treatment" required><option value="">Choose</option>{options(data.treatments)}</select></label>}
     {action === 'Follow-up scheduled' && <label>Visit due<input name="due" type="date" min={day} required /></label>}
     <button disabled={busy}>Add event</button>
   </form>
@@ -134,9 +134,9 @@ export default function Registry({ refresh, reload }: { refresh: number; reload:
         void save('', Object.fromEntries(new FormData(e.currentTarget)))
       }}>
         <label>Existing patient ID<input name="patient_id" required /></label>
-        <label>Cancer category<select name="category" required><option value="">Choose</option>{options(data.categories)}</select></label>
+        <label>Cancer category<select aria-label="Cancer category" name="category" required><option value="">Choose</option>{options(data.categories)}</select></label>
         <label>Diagnosis date<input name="diagnosed" type="date" min="1900-01-01" max={data.today} required /></label>
-        <label>Initial stage<select name="stage">{options(data.stages)}</select></label>
+        <label>Initial stage<select aria-label="Initial stage" name="stage">{options(data.stages)}</select></label>
         <button disabled={busy}>Save case</button>
       </form>
     </details>}
