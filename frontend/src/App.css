@@ -478,3 +478,43 @@ button:hover:not(:disabled), .demo-link:hover { background: #065e58; }
 #registry select { display: block; max-width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #a8bfcc; }
 #registry .lab-event button { max-width: 100%; white-space: normal; }
 #registry li { padding: 5px 0; }
+
+/* Reserve the measured mast height for anchors, keyboard focus and scrollIntoView. */
+html { scroll-padding-top: calc(var(--mast-height, 0px) + 12px); }
+.mast { position: sticky; top: 0; z-index: 100; box-shadow: 0 5px 16px #102d401a; gap: 16px; flex-wrap: nowrap; }
+.mast-links { display: flex; align-items: center; gap: 18px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: thin; }
+.mast a, .mast button { white-space: nowrap; flex-shrink: 0; }
+.mast-links a { padding: 9px 0; }
+.mast a:focus-visible { outline: 2px solid #49c9b1; outline-offset: -2px; }
+.mast span { max-width: 145px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1180px) {
+  .mast { flex-wrap: wrap; gap: 4px 12px; padding: 10px 16px 4px; }
+  .mast .wordmark { width: auto; }
+  .mast-links { flex: 0 0 100%; order: 2; }
+}
+@media (max-width: 700px) {
+  .mast { margin-inline: -8px; font-size: 13px; padding-inline: 10px; }
+  .mast .wordmark { font-size: 15px; gap: 5px; }
+  .mast span { max-width: 20vw; }
+  .mast button { padding: 6px 8px; }
+}
+@media (max-width: 460px) { .mast span { display: none; } }
+
+#insights { background: #fff; margin: 28px 0; padding: clamp(14px,3vw,28px); border-radius: 16px; }
+#insights h2, #insights h3 { margin: 0; }
+#insights select { display: block; max-width: 100%; margin-top: 5px; }
+#insights .quality-grid { margin-bottom: 22px; }
+#insights small, #insights .quality-grid p { color: #435c70; font-size: 13px; }
+#insights .quality-grid p { margin: 5px 0 0; }
+.trend-header { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; }
+.brief { background: #142f45; color: white; padding: 18px 20px; border-radius: 12px; line-height: 1.5; }
+.brief p { margin: 5px 0; }
+#insights .brief small { color: #c1e1e7; }
+.breakdowns { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); margin: 16px 0; }
+.breakdowns article { border: 1px solid #dbe5ed; border-radius: 12px; padding: 14px; }
+.insight-bar { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+.insight-bar div, .insight-bar i { height: 9px; background: #edf2f7; border-radius: 5px; display: block; }
+.insight-bar i { background: #158378; }
+.breakdowns article:nth-child(2) i { background: #4871b2; }
+.breakdowns article:last-child i { height: 24px; background: #324e67; margin: auto; }
+.breakdowns article:last-child .insight-bar div { height: 24px; }

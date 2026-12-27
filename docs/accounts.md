@@ -8,6 +8,7 @@ Use personal accounts for named audit events and role-based access. Keep all rec
 | Change own password and sign out | Yes | Yes | Yes |
 | Import CSV or FHIR and download exports | — | Yes | Yes |
 | Import history and scheduled jobs | — | Yes | Yes |
+| Workspace registry insights | — | Yes | Yes |
 | Register synthetic cases, append events and export registry statistics | — | Yes | Yes |
 | Patient directory, trends and history | — | Yes | Yes |
 | Edit synthetic patient details | — | — | Yes |

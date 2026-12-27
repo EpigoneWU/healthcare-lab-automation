@@ -325,10 +325,11 @@ def test_registry_cohort_and_roles(workspace):
     annual = path + "/annual?year=2023"
     case = dict(patient_id="P", category="Lung", diagnosed="2023-01-01", stage="II")
     assert client.get(path).status_code == 401
-    for url in (path, annual, annual + "&download=true"):
+    for url in (path, annual, annual + "&download=true", path + "/insights"):
         assert client.get(url, headers=viewer).status_code == 403
     assert client.post(path, json=case, headers=viewer).status_code == 403
     client.headers.update(analyst)
+    assert client.get(path + "/insights").json()["groups"] == []
     assert client.get(annual).json()["total"]["completion"]["percent"] is None
     assert client.post(path, json=case).status_code == 404
     data = b"source_id,patient_id,test_code,result,unit\nA,P,GLUCOSE,1,mg/dL\n"
@@ -368,3 +369,13 @@ def test_registry_cohort_and_roles(workspace):
     assert len(rows) == 13 and rows[-1][2:4] == ["Total", "2"]
     assert "analyst" not in report.text
     assert client.get("/api/audit", headers=owner).json()[0]["channel"] == "registry"
+
+    groups = client.get(path + "/insights").json()["groups"]
+    assert len(groups) == 2
+    assert groups[1] == dict(year=2023, month=1, category="Lung", stage="III",
+                             status="Completed", cases=1, due=2, attended=1)
+    assert client.post(path, json={**case, "diagnosed": "2023-01-02", "category": "Breast"}).status_code == 201
+    assert client.post(path, json={**case, "diagnosed": "2023-01-03", "category": "Breast"}).status_code == 201
+    new = client.get(path + "/insights", headers=owner).json()["groups"]
+    assert len(new) == 3 and sum(r["cases"] for r in new) == 4
+    assert any(r["cases"] == 2 and r["status"] == "Not started" for r in new)

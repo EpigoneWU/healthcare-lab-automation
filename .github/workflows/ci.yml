@@ -45,6 +45,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: node --experimental-strip-types --test cohorts.test.mjs
       - run: npm run build
       - name: Test hosted and offline demo in Chrome
         run: |

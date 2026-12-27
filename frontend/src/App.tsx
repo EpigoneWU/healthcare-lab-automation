@@ -1,3 +1,4 @@
+import Insights from "./Insights"
 import Registry from "./Registry"
 import Patients from "./Patients"
 import Reviews from "./Reviews"
@@ -10,7 +11,7 @@ import { request } from './api'
 import Activity from './Activity'
 import { usePage } from './usePage'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './App.css'
 import Analytics from './Analytics'
 import type { AnalyticsData } from './Analytics'
@@ -72,6 +73,21 @@ async function fetchDashboard() {
 }
 
 function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identity }) {
+  const mast = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const nav = mast.current!
+    const root = document.documentElement
+    const measure = () => root.style.setProperty('--mast-height', nav.offsetHeight + 'px')
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(nav)
+    const anchor = document.getElementById(location.hash.slice(1))
+    anchor?.scrollIntoView()
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--mast-height')
+    }
+  }, [])
   const viewer = identity?.role === 'viewer'
   const canWrite = !isDemo && !viewer
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -181,20 +197,23 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
 
   return (
     <main className="dashboard">
-      <nav className="mast" aria-label="Dashboard navigation">
-        <div className="wordmark"><FlaskConical size={22} /> Healthcare Lab</div>
-        <a href="#records">Records</a>
-        {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
-        {!isDemo && identity && !viewer && <a href="#registry">Cancer registry</a>}
-        {!isDemo && <a href="#quality">Data quality</a>}
-        {!viewer && <a href="#activity">Activity</a>}
-        {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
-        {identity && <span>{identity.username} · {identity.role}</span>}
+      <nav ref={mast} className="mast" aria-label="Dashboard navigation">
+        <a className="wordmark" href="#overview"><FlaskConical size={22} /> Healthcare Lab</a>
+        <div className="mast-links">
+          <a href="#records">Records</a>
+          {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
+          {!isDemo && identity && !viewer && <a href="#registry">Cancer registry</a>}
+          {(isDemo || (identity && !viewer)) && <a href="#insights">Insights</a>}
+          {!isDemo && <a href="#quality">Data quality</a>}
+          {!viewer && <a href="#activity">Activity</a>}
+          {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
+        </div>
+        {identity && <span title={identity.username}>{identity.username} · {identity.role}</span>}
         {!isDemo && <a href="?demo=1">View demo</a>}
         {isDemo && window.location.protocol !== 'file:' && <a href="./">Exit demo</a>}
         {onLogout && <button onClick={onLogout}>Sign out</button>}
       </nav>
-      <header className="dashboard-header">
+      <header id="overview" className="dashboard-header">
         <div>
           <div className="eyebrow">{isDemo ? 'Read-only demo' : 'Workspace'} · Synthetic data only</div>
           <h1>Lab data quality</h1>
@@ -382,6 +401,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
       </section>
       {!isDemo && identity && !viewer && <Patients admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
       {!isDemo && identity && !viewer && <Registry refresh={refresh} reload={refreshData} />}
+      {(isDemo || (identity && !viewer)) && <Insights refresh={refresh} />}
       {!isDemo && <Reviews refresh={refresh} role={identity?.role} reload={refreshData} />}
       {!viewer && <div id="activity"><Activity refresh={refresh} canAudit={identity?.role !== 'analyst'} /></div>}
       {identity?.role === 'admin' && <Accounts username={identity.username} />}

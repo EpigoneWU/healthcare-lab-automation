@@ -94,7 +94,8 @@ def outcome(case, cutoff):
             visits.append([event["due"], False])
         elif event["action"] == "Follow-up attended":
             visits[-1][1] = True
-    return dict(category=case.category, status=state(events)["status"],
+    info = state(events)
+    return dict(category=case.category, status=info["status"], stage=info["stage"],
                 visits=[done for due, done in visits if due <= cutoff])
 
 
@@ -120,6 +121,23 @@ def cohort(db, year):
 
 
 def register(api, get_db, page):
+    @api.get("/registry/insights", dependencies=[Depends(reader)])
+    def insights(db=Depends(get_db)):
+        """Aggregate by diagnosis month and status at the annual report cutoff."""
+        as_of = today()
+        groups = {}
+        for case in db.scalars(select(CancerCase).execution_options(yield_per=500)):
+            year, month = case.diagnosed.year, case.diagnosed.month
+            row = outcome(case, min(as_of, date(year, 12, 31)).isoformat())
+            key = year, month, row["category"], row["stage"], row["status"]
+            group = groups.setdefault(key, dict(year=year, month=month, category=row["category"],
+                                                stage=row["stage"], status=row["status"],
+                                                cases=0, due=0, attended=0))
+            group["cases"] += 1
+            group["due"] += len(row["visits"])
+            group["attended"] += sum(row["visits"])
+        return dict(as_of=as_of, groups=[groups[key] for key in sorted(groups)])
+
     @api.get("/registry", dependencies=[Depends(reader)])
     def registry(response: Response, patient: str = "", category: Category | None = None,
                  limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0), db=Depends(get_db)):

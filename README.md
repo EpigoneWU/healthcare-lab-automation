@@ -6,7 +6,7 @@ A lab sends the same file twice. Which results should count, and how can a revie
 
 **Python · FastAPI · SQLAlchemy · SQLite / PostgreSQL · React · TypeScript · Docker · GitHub Actions**
 
-[Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
+[Interactive registry insights](docs/insights.md) · [Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
 [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 
@@ -27,7 +27,9 @@ Alternatively, run `npm ci && npm run dev` in `frontend/` and open [the local de
 3. Clear the search, choose **All Records**, then search for `fhir:` to see the two imported Observations.
 4. Open **Activity**. The last upload skipped all 58 CSV rows because their source IDs already existed.
 
-The demo uses a fixed snapshot from the actual Python import and validation code. It contains no workspace records or credentials. The workspace supports authenticated imports, exports and persistent storage.
+5. Choose **Insights** in the sticky navigation. Explore the separate fictional registry, switch to quarterly or annual trends and compare diagnosis years.
+
+The lab demo uses a fixed snapshot from the actual Python import and validation code. It contains no workspace records or credentials. The workspace supports authenticated imports, exports and persistent storage.
 
 ## Architecture
 
