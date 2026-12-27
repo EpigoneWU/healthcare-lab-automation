@@ -518,3 +518,13 @@ html { scroll-padding-top: calc(var(--mast-height, 0px) + 12px); }
 .breakdowns article:nth-child(2) i { background: #4871b2; }
 .breakdowns article:last-child i { height: 24px; background: #324e67; margin: auto; }
 .breakdowns article:last-child .insight-bar div { height: 24px; }
+
+#reports { margin: 28px 0; padding: clamp(14px,3vw,28px); border-radius: 16px; background: white; overflow-wrap: anywhere; }
+#reports h2 { margin-top: 0; }
+#reports article { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid #dbe4ee; }
+#reports article p { margin: 6px 0; }
+#reports button + button { margin-left: 8px; }
+#reports select { display: block; margin-top: 6px; }
+#reports summary { cursor: pointer; color: #08655f; font-weight: 600; }
+#reports details { padding: 16px 0; border-block: 1px solid #dbe4ee; margin-bottom: 20px; }
+#reports small { color: #465e72; }

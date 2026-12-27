@@ -1,3 +1,4 @@
+import Reports from "./Reports"
 import Insights from "./Insights"
 import Registry from "./Registry"
 import Patients from "./Patients"
@@ -204,6 +205,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
           {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
           {!isDemo && identity && !viewer && <a href="#registry">Cancer registry</a>}
           {(isDemo || (identity && !viewer)) && <a href="#insights">Insights</a>}
+          {!isDemo && identity && !viewer && <a href="#reports">Reports</a>}
           {!isDemo && <a href="#quality">Data quality</a>}
           {!viewer && <a href="#activity">Activity</a>}
           {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
@@ -402,6 +404,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
       {!isDemo && identity && !viewer && <Patients admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
       {!isDemo && identity && !viewer && <Registry refresh={refresh} reload={refreshData} />}
       {(isDemo || (identity && !viewer)) && <Insights refresh={refresh} />}
+      {!isDemo && identity && !viewer && <Reports admin={identity.role === "admin"} refresh={refresh} />}
       {!isDemo && <Reviews refresh={refresh} role={identity?.role} reload={refreshData} />}
       {!viewer && <div id="activity"><Activity refresh={refresh} canAudit={identity?.role !== 'analyst'} /></div>}
       {identity?.role === 'admin' && <Accounts username={identity.username} />}

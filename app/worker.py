@@ -13,6 +13,7 @@ import time
 from uuid import uuid4
 
 from . import db
+from .reports import run_due
 from .backups import backup
 from .fhir import import_fhir
 from .models import Activity
@@ -111,6 +112,12 @@ def cycle(root, threshold):
                 folder.rmdir()
 
         day = datetime.now(timezone.utc).date().isoformat()
+        try:
+            with db.SessionLocal.begin() as session:
+                run_due(session, datetime.now(timezone.utc).date())
+        except Exception as exc:
+            log.error("report_failed=%s", type(exc).__name__)
+            ok = False
         extension = "sqlite3" if db.engine.dialect.name == "sqlite" else "dump"
         target = root / "backups" / f"lab-{day}.{extension}"
         if not target.exists():

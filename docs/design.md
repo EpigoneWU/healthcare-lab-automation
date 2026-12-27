@@ -60,6 +60,22 @@ erDiagram
         datetime created_at
         text original_key UK
     }
+    reports {
+        int id PK
+        datetime created_at
+        string actor
+        string period
+        date start
+        date end
+        json snapshot
+        string scheduled_key UK
+    }
+    report_schedules {
+        int id PK
+        string period UK
+        date next_run
+        int version
+    }
     cancer_cases {
         int id PK
         text patient_id

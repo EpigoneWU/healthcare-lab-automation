@@ -379,3 +379,83 @@ def test_registry_cohort_and_roles(workspace):
     new = client.get(path + "/insights", headers=owner).json()["groups"]
     assert len(new) == 3 and sum(r["cases"] for r in new) == 4
     assert any(r["cases"] == 2 and r["status"] == "Not started" for r in new)
+
+
+def test_report_history_and_exports(workspace, monkeypatch):
+    from datetime import date
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from pypdf import PdfReader
+    from app import reports
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("analyst", "viewer"):
+        add(client, owner, role, password)
+    analyst = headers(client, "analyst", password)
+    viewer = headers(client, "viewer", password)
+    path = "/api/reports"
+    schedule = path + "/schedules/Monthly"
+    setting = {"enabled": True, "version": 0}
+    request = {"period": "Monthly", "start": "2024-02-15"}
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=viewer).status_code == 403
+    assert client.post(path, headers=viewer, json=request).status_code == 403
+    assert client.put(schedule, json=setting, headers=analyst).status_code == 403
+    monkeypatch.setattr(reports, "today", lambda: date(2024, 5, 10))
+    assert client.put(schedule, json=setting, headers=owner).json()["next_run"] == "2024-06-01"
+    assert client.put(schedule, json=setting, headers=owner).status_code == 409
+    assert client.put(schedule, json={"enabled": False, "version": 1}, headers=owner).json()["next_run"] is None
+    client.headers.update(analyst)
+    data = b"source_id,patient_id,test_code,result,unit\nSRC,SECRETID,GLUCOSE,12,mg/dL\n"
+    assert client.post("/api/upload", files={"file": ("link.csv", data)}).status_code == 200
+    case = dict(patient_id="SECRETID", category="Lung", diagnosed="2024-02-29", stage="II")
+    assert client.post("/api/registry", json=case).status_code == 201
+    assert client.post(path, json={**request, "period": "Custom", "end": "2024-01-01"}).status_code == 422
+    first = client.post(path, json=request).json()
+    assert (first["start"], first["end"], first["cases"]) == ("2024-02-01", "2024-02-29", 1)
+    assert client.post("/api/registry", json={**case, "category": "Liver"}).status_code == 201
+    assert client.post(path, json={**request, "period": "Quarterly"}).json()["end"] == "2024-03-31"
+    assert client.post(path, json={**request, "period": "Annual"}).json()["end"] == "2024-05-10"
+    result = client.post(path, json=dict(period="Custom", start="2024-02-29", end="2024-02-29"))
+    assert result.json()["cases"] == 2
+    assert client.get(path + "?limit=1").headers["X-Total-Count"] == "4"
+    assert client.get(path + "/1/pdf", headers=viewer).status_code == 403
+    pdf = client.get(path + "/1/pdf")
+    assert pdf.headers["content-type"] == "application/pdf"
+    page, = PdfReader(BytesIO(pdf.content)).pages
+    text = page.extract_text()
+    assert "SECRETID" not in text and "1 registry case" in text
+    book = load_workbook(BytesIO(client.get(path + "/1/xlsx").content))
+    assert book.sheetnames == ["Summary", "Registry", "Laboratory"]
+    assert book["Summary"]["B10"].value == 1 and len(book["Summary"]._charts) == 1
+    assert book["Registry"]["B6"].value == 1
+    assert book["Summary"]["D5"].value.startswith("=IF")
+    assert client.get(path + "/9999/pdf").status_code == 404
+    assert client.get("/api/audit", headers=owner).json()[0]["channel"] == "reports"
+
+def test_report_utc_boundaries_and_immutable_counts(workspace):
+    from datetime import datetime, timezone
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from app.models import LabRecord
+    client, password = workspace
+    client.headers.update(headers(client, "owner", password))
+    with Session(db.engine) as session:
+        for index, stamp in enumerate(["2024-02-28T23:59:59", "2024-02-29T00:00:00",
+                                       "2024-02-29T23:59:59", "2024-03-01T00:00:00"]):
+            session.add(LabRecord(source_id=str(index), patient_id="SYN", test_code="GLUCOSE",
+                                  result_raw="12", unit="mg/dL", status="valid",
+                                  imported_at=datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc)))
+        session.commit()
+    params = {"period": "Custom", "start": "2024-02-29", "end": "2024-02-29"}
+    assert client.post("/api/reports", json=params).json()["records"] == 2
+    with Session(db.engine) as session:
+        session.get(LabRecord, 2).status = "invalid"
+        session.commit()
+    assert client.post("/api/reports", json=params).json()["records"] == 2
+    for number, valid in [(1, 2), (2, 1)]:
+        payload = client.get(f"/api/reports/{number}/xlsx").content
+        book = load_workbook(BytesIO(payload))
+        assert book["Laboratory"]["B5"].value == valid
+        assert book["Summary"]["B5"].value == valid
+        assert book["Summary"]["C5"].value == 2

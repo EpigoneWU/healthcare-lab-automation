@@ -133,3 +133,33 @@ def test_scheduler_picks_up_new_files_each_cycle(queue, monkeypatch):
             worker.main()
     assert ticks == [17, 17]
     assert client.get("/api/summary").json()["total_records"] == 10
+
+
+def test_reporting_catchup_and_retries(queue):
+    from datetime import date
+    from sqlalchemy import select
+    from app.models import Report, Schedule
+    from app.reports import run_due
+    root, _ = queue
+    with db.SessionLocal.begin() as session:
+        session.add_all(Schedule(period=p, next_run=date(2024, 1, 1))
+                        for p in ("Monthly", "Quarterly", "Annual"))
+    with db.SessionLocal.begin() as session:
+        run_due(session, date(2024, 3, 1))
+    with db.SessionLocal.begin() as session:
+        run_due(session, date(2024, 3, 1))
+        reports = session.scalars(select(Report)).all()
+        assert len(reports) == 5
+        assert all(r.actor == "@worker" for r in reports)
+        assert any(r.end == date(2024, 2, 29) for r in reports)
+        assert any(r.start == date(2023, 10, 1) for r in reports)
+        for row in session.scalars(select(Schedule)):
+            row.next_run = None
+    with db.SessionLocal.begin() as session:
+        from app.reports import bounds, today
+        monthly = session.scalar(select(Schedule).where(Schedule.period == "Monthly"))
+        monthly.next_run = bounds("Monthly", today())[0]
+    assert worker.cycle(root, 10)
+    assert worker.cycle(root, 10)
+    with db.SessionLocal() as session:
+        assert len(session.scalars(select(Report)).all()) == 6

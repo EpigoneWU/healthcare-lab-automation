@@ -59,3 +59,7 @@ The worker saves one snapshot on the first completed scan of each UTC day. Files
 
 - SQLite uses the online backup API. Copy the snapshot to a new path and run `sqlite3 copy.sqlite3 'PRAGMA integrity_check;'` before testing with an isolated API.
 - PostgreSQL uses a custom-format dump. Install matching PostgreSQL client tools when running outside Compose. Verify a restore into a new empty database with `pg_restore --exit-on-error --no-owner -d lab_restore snapshot.dump`. Container CI restores an isolated dump and checks its record count.
+
+## Scheduled reporting
+
+See [Reporting centre](reports.md#schedules) for opt-in generation of monthly, quarterly and annual snapshots.

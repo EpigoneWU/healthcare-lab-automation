@@ -1,3 +1,4 @@
+from . import reports
 from . import registry
 from . import patients
 from . import reviews
@@ -336,6 +337,7 @@ def mode():
 
 
 registry.register(api, get_db, page)
+reports.register(api, get_db, page)
 patients.register(api, get_db)
 reviews.register(api, get_db, page)
 app.include_router(accounts)
