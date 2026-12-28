@@ -25,6 +25,16 @@ try {
   await monitor.getByText('1 of 2 records', { exact: false }).waitFor()
   await monitor.getByLabel('Import period').selectOption('day')
   await monitor.getByRole('cell', { name: '50.0%' }).first().waitFor()
+  await monitor.getByLabel('Imported from').fill('2000-01-01')
+  assert.ok(await monitor.getByText('Quality Excel').isDisabled())
+  await monitor.getByLabel('Imported through').fill('2099-12-31')
+  await monitor.getByText(/Executive summary · 2000-01-01/).waitFor()
+  for (const [name, ext] of [['Quality Excel', 'xlsx'], ['Quality PDF', 'pdf']]) {
+    const file = page.waitForEvent('download')
+    await monitor.getByRole('button', { name, exact: true }).click()
+    assert.equal((await file).suggestedFilename(), 'quality-day-2000-01-01-to-2099-12-31.' + ext)
+  }
+  await monitor.getByRole('button', { name: 'All imports' }).click()
   const assistant = page.locator('#assistant')
   await assistant.getByText('1 of 2 records flagged.').waitFor()
   await assistant.getByLabel('Quality question').fill('哪些數值有問題？')

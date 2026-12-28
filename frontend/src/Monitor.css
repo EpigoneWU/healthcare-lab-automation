@@ -5,3 +5,8 @@
 #monitor td:nth-child(4) i { background: #08796f; }
 #monitor progress { width: 100%; accent-color: #08796f; }
 #monitor h3 { margin-top: 1.5rem; }
+#monitor .quality-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; margin: 1rem 0; }
+#monitor .quality-filters label { display: grid; gap: .4rem; font-size: .875rem; }
+#monitor .quality-filters input { padding: .6rem; border: 1px solid #adbec9; border-radius: 6px; }
+#monitor .executive { border-left: 4px solid #08796f; padding: 1rem; background: #f3f8fa; line-height: 1.5; }
+#monitor .executive p { margin: .4rem 0; }

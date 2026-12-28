@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { request } from './api'
 import { useData } from './useData'
 import './Monitor.css'
 
 type Counts = { total: number; pending: number; active: number; approved: number }
 type Report = {
+  summary: string
+  scope: string
   totals: Counts
   cohorts: (Counts & { period: string })[]
   pairs: { total: number; duplicate: number; repeat: number; uncertain: number; pending: number }
@@ -20,14 +23,14 @@ function Breakdown({report}: {report: Report}) {
   const change = cohorts.length > 1
     ? rate(original(cohorts[0]), cohorts[0].total) - rate(original(cohorts[1]), cohorts[1].total)
     : null
-  if (!t.total) return <p>No records yet. Import a file to start monitoring.</p>
+  if (!t.total) return <p>No matching records. Choose another range or import a file.</p>
   return <>
     <div className="quality-grid">
       <div>Invalid at import<strong>{percent(original(t), t.total)}</strong>{original(t)} of {t.total} records</div>
       <div>Still invalid<strong>{percent(t.pending + t.active, t.total)}</strong>{t.pending + t.active} unresolved</div>
       <div>Awaiting review<strong>{t.pending}</strong>{t.active} in progress</div>
       <div>Approved fixes<strong>{t.approved}</strong>{original(t) ? percent(t.approved, original(t)) + ' of initial failures' : 'No initial failures'}</div>
-      <div>Failure rate reduction<strong>{rate(t.approved, t.total).toFixed(1)} pp</strong>Across all imports</div>
+      <div>Failure rate reduction<strong>{rate(t.approved, t.total).toFixed(1)} pp</strong>Across selected imports</div>
     </div>
     <h3>Failure rates by import period</h3>
     <p>{change === null ? 'A second import period is needed to measure change.'
@@ -57,7 +60,28 @@ function Breakdown({report}: {report: Report}) {
 
 export default function Monitor({refresh}: {refresh: number}) {
   const [period, setPeriod] = useState('month')
-  const page = useData<Report>('/api/quality/monitor?period=' + period, refresh)
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const valid = (!start && !end) || !!(start && end && start <= end)
+  const path = '/api/quality/monitor?period=' + period + (start ? '&start=' + start + '&end=' + end : '')
+  const page = useData<Report>(path, refresh, valid)
+
+  async function download(format: string) {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await request(path + '&format=' + format)
+      if (!response.ok) throw Error()
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(await response.blob())
+      link.download = 'quality-' + period + '-' + (start ? start + '-to-' + end : 'all-imports') + '.' + format
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+    } catch { setError('Could not download the report. Please retry.') }
+    finally { setBusy(false) }
+  }
   return <section id="monitor">
     <div className="records-header">
       <h2>Quality monitor</h2>
@@ -65,6 +89,20 @@ export default function Monitor({refresh}: {refresh: number}) {
         <option value="month">Monthly</option><option value="day">Daily</option>
       </select>
     </div>
-    {page?.data ? <Breakdown report={page.data} /> : <p>{page ? 'Unable to load quality monitoring.' : 'Loading quality trends…'}</p>}
+    <div className="quality-filters">
+      <label>Imported from (UTC)<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+      <label>Imported through (UTC)<input type="date" value={end} onChange={e => setEnd(e.target.value)} /></label>
+      <button onClick={() => { setStart(''); setEnd(''); setError('') }}>All imports</button>
+      <button disabled={busy || !valid || !page?.data} onClick={() => void download('xlsx')}>Quality Excel</button>
+      <button disabled={busy || !valid || !page?.data} onClick={() => void download('pdf')}>Quality PDF</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {!valid ? <p role="status">Select both dates in chronological order.</p> : page?.data ? <>
+      <div className="executive"><strong>Executive summary · {page.data.scope} (UTC)</strong>
+        <p>{page.data.summary}</p>
+        <small>Both records in a pair must be in range. Downloads use the latest data and include all matching periods.</small>
+      </div>
+      <Breakdown report={page.data} />
+    </> : <p>{page ? 'Unable to load quality monitoring.' : 'Loading quality trends…'}</p>}
   </section>
 }

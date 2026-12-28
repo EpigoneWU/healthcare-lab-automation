@@ -6,7 +6,7 @@ A lab sends the same file twice. Which results should count, and how can a revie
 
 **Python · FastAPI · SQLAlchemy · SQLite / PostgreSQL · React · TypeScript · Docker · GitHub Actions**
 
-[Quality monitor](docs/monitor.md) · [Local quality assistant](docs/assistant.md) · [Linked FHIR imports](docs/integrations.md) · [Reporting centre](docs/reports.md) · [Interactive registry insights](docs/insights.md) · [Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
+[Quality monitor and Excel/PDF executive reports](docs/monitor.md) · [Local quality assistant](docs/assistant.md) · [Linked FHIR imports](docs/integrations.md) · [Reporting centre](docs/reports.md) · [Interactive registry insights](docs/insights.md) · [Cancer registry and annual KPIs](docs/registry.md) · [Patient profiles and history](docs/patients.md) · [Data quality and correction workflow](docs/reviews.md) · [Five-minute walkthrough](docs/walkthrough.md) · [System design and ER diagram](docs/design.md) · [Scheduled processing](docs/automation.md)
 
 [Optional MFA and recovery](docs/security.md) · [Accounts and roles](docs/accounts.md) · [API reference](docs/api.md) · [FHIR mapping](docs/fhir.md) · [Deployment](docs/deployment.md) · [Sample CSV](data/synthetic_lab_results.csv) · [Sample Bundle](data/synthetic_observations.json)
 

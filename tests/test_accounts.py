@@ -786,3 +786,46 @@ def test_monitor_periods(workspace):
         dict(period="2025-01", total=1, pending=0, active=0, approved=0)]
     days = client.get(path + "?period=day").json()["cohorts"]
     assert [d["period"] for d in days] == ["2025-02-02", "2025-02-01", "2025-01-31"]
+
+
+def test_quality_exports(workspace):
+    from datetime import datetime, timezone
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from pypdf import PdfReader
+    from app.models import LabRecord
+
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    add(client, owner, "viewer", password)
+    add(client, owner, "analyst", password)
+    viewer = headers(client, "viewer", password)
+    client.headers.update(headers(client, "analyst", password))
+    path = "/api/quality/monitor?period=day"
+    for suffix in ("&start=2025-01-01", "&start=2025-02-01&end=2025-01-01", "&format=doc"):
+        assert client.get(path + suffix).status_code == 422
+    for fmt in ("xlsx", "pdf"):
+        assert client.get(path + "&format=" + fmt, headers=viewer).status_code == 403
+    empty = client.get(path + "&format=pdf")
+    assert "No populated periods" in PdfReader(BytesIO(empty.content)).pages[0].extract_text()
+    data = (b"source_id,patient_id,test_code,result,unit\n"
+            b"A,PRIVATEID,GLUCOSE,12,mg/dL\nB,PRIVATEID,GLUCOSE,12,mg/dL\nC,PRIVATEID,GLUCOSE,x,g/dL\n")
+    assert client.post("/api/upload", files={"file": ("dates.csv", data)}).status_code == 200
+    with Session(db.engine) as session:
+        for i, stamp in enumerate(["2025-01-31T23:59:59", "2025-02-01T00:00:00", "2025-02-01T23:59:59.999999"], 1):
+            session.get(LabRecord, i).imported_at = datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc)
+        session.commit()
+    assert client.get(path).json()["pairs"]["total"] == 1
+    url = path + "&start=2025-02-01&end=2025-02-01"
+    report = client.get(url).json()
+    assert report["pairs"]["total"] == 0 and report["totals"]["total"] == 2
+    export = client.get(url + "&format=xlsx")
+    assert "quality-day-2025-02-01-to-2025-02-01.xlsx" in export.headers["content-disposition"]
+    book = load_workbook(BytesIO(export.content))
+    assert book.active["A3"].value == report["summary"]
+    assert list(book["Import trends"].values)[5] == ("2025-02-01", 2, .5, .5, 1, 0, 0)
+    pdf = client.get(url + "&format=pdf")
+    text = PdfReader(BytesIO(pdf.content)).pages[0].extract_text()
+    assert "50.0%" in text and "PRIVATEID" not in text and "2025-01-31" not in text
+    events = client.get("/api/audit", headers=owner).json()
+    assert events[0]["action"] == "export" and events[0]["actor"] == "analyst"
