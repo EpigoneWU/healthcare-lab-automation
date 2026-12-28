@@ -70,7 +70,7 @@ function Comparison({ pair, refresh }: { pair: Pair; refresh: () => void }) {
   </>
 }
 
-export default function PairComparison({id}: {id: number}) {
+export default function PairComparison({id, onDecision}: {id: number; onDecision: () => void}) {
   const [offset, setOffset] = useState<number>()
   const [revision, setRevision] = useState(0)
   const page = useData<Pair>('/api/assistant/' + id + '/matches?offset=' + (offset ?? 0), revision, offset !== undefined)
@@ -86,7 +86,7 @@ export default function PairComparison({id}: {id: number}) {
       <h4>Match {offset + 1} of {page.data.total}</h4>
       {offset > 0 && <button onClick={() => change(offset - 1)}>Previous match</button>}
       {offset + 1 < page.data.total && <button onClick={() => change(offset + 1)}>Next match</button>}
-      <Comparison key={revision} pair={page.data} refresh={() => change(offset)} />
+      <Comparison key={revision} pair={page.data} refresh={() => { change(offset); onDecision() }} />
     </> : <p>{page ? 'Match unavailable. Refresh the findings.' : 'Loading comparison…'}</p>}
   </div>
 }

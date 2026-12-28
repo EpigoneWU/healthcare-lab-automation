@@ -61,3 +61,7 @@ Named analysts and admins can compare and classify exact matches.
 
 - `GET /api/assistant/{record_id}/matches?offset=0` returns one peer ordered by record ID, the total peer count, both rows and the latest ten decisions for the pair. Missing or unavailable matches return 404.
 - `POST /api/assistant/{record_id}/matches/{peer_id}` accepts `{"version":0,"statuses":["valid","valid"],"verdict":"uncertain","reason":"Verify the original orders","confirmed":true}`. Supply the two validation statuses in URL order and the latest decision version (zero initially). Verdicts are `duplicate`, `repeat` and `uncertain`. The trimmed reason must contain 1–500 characters. Stale versions, changed statuses or mismatched pairs return 409. The decision and audit event commit together.
+
+## Quality monitoring
+
+`GET /api/quality/monitor?period=month` is a read-only aggregate for named analysts and administrators. Choose `month` (default) or `day`. The response contains `totals`, descending UTC `cohorts` with total, pending, active and approved counts, and `pairs` with current pair totals by latest decision. An empty workspace returns zero counts and an empty cohort list. See [metric definitions](monitor.md).

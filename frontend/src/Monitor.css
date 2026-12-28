@@ -1,0 +1,7 @@
+#monitor .table-container { overflow-x: auto; }
+#monitor .rate-bar { display: flex; align-items: center; gap: .75rem; font-variant-numeric: tabular-nums; }
+#monitor .rate-bar span { width: clamp(5rem, 12vw, 12rem); background: #e6eef1; border-radius: 5px; }
+#monitor .rate-bar i { display: block; height: 9px; border-radius: inherit; background: #b9611d; }
+#monitor td:nth-child(4) i { background: #08796f; }
+#monitor progress { width: 100%; accent-color: #08796f; }
+#monitor h3 { margin-top: 1.5rem; }

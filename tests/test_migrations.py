@@ -176,3 +176,6 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
         assert client.get("/api/records").json()[0]["result"] == "12"
         assert client.post("/api/assistant/query", json={"intent": "summary"}).json()["counts"]["invalid"] == 0
         assert client.get("/api/assistant/5/matches").json()["history"][0]["verdict"] == "duplicate"
+        monitor = client.get("/api/quality/monitor?period=day").json()
+        assert monitor["pairs"]["duplicate"] == monitor["totals"]["approved"] == 1
+        assert sum(row["total"] for row in monitor["cohorts"]) == 5

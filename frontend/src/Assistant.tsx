@@ -28,7 +28,7 @@ async function post(path: string, body: object) {
   return response.json()
 }
 
-export default function Assistant({refresh, reload}: {refresh: number; reload: () => void}) {
+export default function Assistant({refresh, reload, onDecision}: {onDecision: () => void; refresh: number; reload: () => void}) {
   const [question, setQuestion] = useState('')
   const [intent, setIntent] = useState<Intent>('summary')
   const [offset, setOffset] = useState(0)
@@ -102,7 +102,7 @@ export default function Assistant({refresh, reload}: {refresh: number; reload: (
         <strong>#{row.id} · {row.source}</strong>
         <ul>{row.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
         {row.advice.map(tip => <p key={tip}>{tip}</p>)}
-        {row.duplicate && <PairComparison id={row.id} />}
+        {row.duplicate && <PairComparison onDecision={onDecision} id={row.id} />}
         {row.pending && (selected === row.id ? <>
           <p>Start a review for #{row.id}? This records your reason and leaves all values unchanged.</p>
           <input aria-label="Assistant review reason" spellCheck={false} autoComplete="off" placeholder="Reason for review" value={reason}

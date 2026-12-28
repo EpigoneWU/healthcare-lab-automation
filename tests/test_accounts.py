@@ -213,7 +213,11 @@ def test_review_flow(workspace):
     send("correct", 4, source_id="A")
     send("validate", 5)
     assert client.get("/api/records", headers=viewer).json()[0]["result"] == "no"
+    assert client.get("/api/quality/monitor", headers=analyst).json()["totals"] == dict(
+        total=2, active=1, pending=0, approved=0)
     send("approve", 6, who=owner)
+    assert client.get("/api/quality/monitor", headers=owner).json()["totals"] == dict(
+        total=2, active=0, pending=0, approved=1)
     send("correct", 7, 409, result="29")
     assert not client.get("/api/reviews", headers=owner).json()
     item, = client.get("/api/reviews?approved=true", headers=owner).json()
@@ -752,3 +756,33 @@ def test_pair_decisions(workspace):
     assert client.get("/api/records").json() == before
     events = client.get("/api/audit", headers=owner).json()
     assert len([e for e in events if e["action"] == "pair_decision"]) == 2
+    assert client.get("/api/quality/monitor").json()["pairs"] == dict(
+        total=3, pending=2, duplicate=0, repeat=1, uncertain=0)
+
+
+def test_monitor_periods(workspace):
+    from datetime import datetime, timezone
+    from app.models import LabRecord
+
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    add(client, owner, "viewer", password)
+    path = "/api/quality/monitor"
+    assert client.get(path, headers=headers(client, "viewer", password)).status_code == 403
+    client.headers.update(owner)
+    empty = client.get(path).json()
+    assert empty["cohorts"] == [] and empty["pairs"]["total"] == empty["totals"]["total"] == 0
+    assert client.get(path + "?period=year").status_code == 422
+    data = (b"source_id,patient_id,test_code,result,unit\nA,P,GLUCOSE,12,mg/dL\n"
+            b"B,P,GLUCOSE,13,mg/dL\nC,P,GLUCOSE,error,g/dL\n")
+    for _ in range(2):
+        assert client.post("/api/upload", files={"file": ("dates.csv", data)}).status_code == 200
+    with Session(db.engine) as session:
+        for i, (month, day) in enumerate([(1, 31), (2, 1), (2, 2)], 1):
+            session.get(LabRecord, i).imported_at = datetime(2025, month, day, tzinfo=timezone.utc)
+        session.commit()
+    assert client.get(path).json()["cohorts"] == [
+        dict(period="2025-02", total=2, pending=1, active=0, approved=0),
+        dict(period="2025-01", total=1, pending=0, active=0, approved=0)]
+    days = client.get(path + "?period=day").json()["cohorts"]
+    assert [d["period"] for d in days] == ["2025-02-02", "2025-02-01", "2025-01-31"]
