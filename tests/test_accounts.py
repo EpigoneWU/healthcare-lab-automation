@@ -670,3 +670,43 @@ def test_mfa_ticket_binding_and_recovery_requires_otp(workspace, monkeypatch):
     assert login(client, "owner", new).status_code == 401
     now += 30
     assert client.post(path + "login", json=dict(username="owner", password=new, code=otp.at(now))).status_code == 200
+
+
+def test_local_assistant(workspace):
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("viewer", "analyst"):
+        add(client, owner, role, password)
+    viewer = headers(client, "viewer", password)
+    client.headers.update(headers(client, "analyst", password))
+    path = "/api/assistant"
+    assert client.get(path, headers=viewer).status_code == 403
+    assert client.post(path + "/query", headers=viewer, json={"intent": "summary"}).status_code == 403
+    assert client.get(path).json()["counts"]["total"] == 0
+    assert client.post(path + "/query", json={"intent": "diagnose"}).status_code == 422
+    assert client.post(path + "/query", json={"intent": "missing", "text": "private"}).status_code == 422
+    data = (b"source_id,patient_id,test_code,result,unit\n"
+            b"A,P,GLUCOSE,12,mg/dL\nB,P,GLUCOSE,12,mg/dL\n"
+            b"C,P,GLUCOSE,text,g/dL\nD,,XYZ,,\nE,,XYZ,,\n")
+    for _ in range(2):
+        assert client.post("/api/upload", files={"file": ("test.csv", data)}).status_code == 200
+    report = client.get(path).json()
+    assert report["counts"] == dict(total=5, summary=5, invalid=3, results=1, units=1,
+                                    duplicates=2, missing=2, codes=2)
+    assert report["skipped"] == 5
+    assert len(client.get(path + "?intent=duplicates&offset=1").json()["items"]) == 1
+    row, = client.post(path + "/query", json={"intent": "units"}).json()["items"]
+    assert row["source"] == "C" and row["pending"] and len(row["advice"]) == 2
+    url = path + "/3/review"
+    body = dict(confirmed=True, reason="Check source")
+    assert client.post(url, headers=viewer, json=body).status_code == 403
+    for patch in ({"confirmed": False}, {"confirmed": 1}, {"reason": " "}, {"action": "approve"}):
+        assert client.post(url, json=body | patch).status_code == 422
+    assert client.post(path + "/1/review", json=body).status_code == 409
+    assert client.post(url, json=body).json() == {"stage": "Under review", "version": 1}
+    assert client.post(url, json=body).status_code == 409
+    updated = client.get(path).json()
+    assert updated["counts"] == report["counts"] and not updated["items"][2]["pending"]
+    events = client.get("/api/audit", headers=owner).json()
+    assert [(r["action"], r["actor"]) for r in events if r["channel"] == "rules"] == [
+        ("assist_confirm", "analyst"), ("assist_query", "analyst")]

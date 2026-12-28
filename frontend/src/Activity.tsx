@@ -67,6 +67,7 @@ export default function Activity({ refresh, canAudit }: { refresh: number; canAu
 
 function details(row: EventRow) {
   if (row.error) return row.error
+  if (row.channel === 'rules') return 'Local rules'
   if (row.channel === 'account') return 'Completed'
   switch (row.action) {
     case "review": return "Record review"

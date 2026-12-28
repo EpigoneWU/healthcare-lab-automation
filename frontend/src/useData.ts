@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { request } from './api'
 
-export function useData<T>(path: string, refresh: number) {
+export function useData<T>(path: string, refresh: number, enabled = true) {
   const key = JSON.stringify([path, refresh])
   const [response, setResponse] = useState<{ key: string; data?: T; total?: number }>()
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
@@ -17,6 +18,6 @@ export function useData<T>(path: string, refresh: number) {
       }
     }, 150)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [key, path])
+  }, [key, path, enabled])
   return response?.key === key ? response : undefined
 }

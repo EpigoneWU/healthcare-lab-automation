@@ -46,3 +46,11 @@ On a fresh database the first import stores eight rows, including five invalid r
 Uploads use the multipart field `file` with a 5 MiB file limit. HTTP 400 indicates invalid input, 401 a missing or incorrect token, 413 an oversized file and 422 invalid request parameters. HTTP 503 on readiness indicates a database failure. Check the [FHIR mapping guide](fhir.md) for the supported subset.
 
 The read-only demo renders a bundled snapshot. It sends no API requests and cannot upload or export live data. Its sample activity times are fixed for reproducibility.
+
+## Local quality assistant
+
+Named analysts and admins can use these [local rules](assistant.md).
+
+- `GET /api/assistant?intent=summary&offset=0` returns counts across all committed records, skipped import duplicates and up to ten matching rows ordered by ID. This read does not create an activity.
+- `POST /api/assistant/query` accepts only `{"intent":"missing"}` with one of `summary`, `missing`, `duplicates`, `results`, `units` or `codes`. Returns the first page and logs the selected topic.
+- `POST /api/assistant/{record_id}/review` accepts `{"confirmed":true,"reason":"Check source mapping"}`. The reason must contain 1–500 characters after trimming. Only pending invalid records are eligible. A stale or ineligible request returns 409.

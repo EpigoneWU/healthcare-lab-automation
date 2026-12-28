@@ -168,3 +168,4 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
                 command["changes"] = {"result": "12"}
             assert client.post("/api/reviews/1", json=command).status_code == 200
         assert client.get("/api/records").json()[0]["result"] == "12"
+        assert client.post("/api/assistant/query", json={"intent": "summary"}).json()["counts"]["invalid"] == 0

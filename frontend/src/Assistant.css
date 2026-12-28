@@ -1,0 +1,21 @@
+#assistant article {
+  border-left: 3px solid #168678;
+  padding: .75rem 1rem;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+#assistant .topics, #assistant form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+#assistant input {
+  padding: .7rem;
+  flex: 1 1 22rem;
+  min-width: 0;
+  max-width: 100%;
+}
+#assistant button[aria-pressed=true] {
+  background: #125950;
+  color: white;
+}
