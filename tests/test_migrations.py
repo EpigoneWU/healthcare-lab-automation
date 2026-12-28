@@ -16,7 +16,7 @@ def test_sqlite_upgrade(tmp_path):
     db.upgrade(engine)
     db.upgrade(engine)
     assert set(inspect(engine).get_table_names()) == {
-        "alembic_version", "activity", "lab_users", "reviews", "patient_profiles", "cancer_cases", "reports", "report_schedules", "diagnostics", "account_security", "login_sessions", "lab_records", "validation_issues"
+        "alembic_version", "activity", "lab_users", "reviews", "patient_profiles", "cancer_cases", "reports", "report_schedules", "diagnostics", "account_security", "login_sessions", "pair_decisions", "lab_records", "validation_issues"
     }
     with pytest.raises(ValueError, match="PostgreSQL"):
         copy_sqlite(tmp_path / "demo.db", engine)
@@ -53,7 +53,7 @@ def test_postgres_copy_and_api(postgres, monkeypatch, tmp_path):
         import_csv(csv, session)
     source.dispose()
     before = path.read_bytes()
-    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0, "patient_profiles": 0, "cancer_cases": 0, "reports": 0, "report_schedules": 0, "diagnostics": 0, "account_security": 0}
+    assert copy_sqlite(path, postgres) == {"lab_records": 1, "validation_issues": 1, "activity": 1, "lab_users": 0, "reviews": 0, "patient_profiles": 0, "cancer_cases": 0, "reports": 0, "report_schedules": 0, "diagnostics": 0, "account_security": 0, "pair_decisions": 0}
     with pytest.raises(ValueError, match="contains data"):
         copy_sqlite(path, postgres)
     assert path.read_bytes() == before
@@ -138,8 +138,14 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
         sample = client.get("/api/integration/example").json()
         assert client.post("/api/integration/import", files={
             "file": ("linked.json", json.dumps(sample))}).status_code == 200
+        pairs = b"source_id,patient_id,test_code,result,unit\nA,X,GLUCOSE,1,mg/dL\nB,X,GLUCOSE,1,mg/dL\n"
+        assert client.post("/api/upload", files={"file": ("pairs.csv", pairs)}).status_code == 200
+        assert client.post("/api/assistant/4/matches/5", json=dict(
+            confirmed=True, reason="Same order", version=0, verdict="duplicate",
+            statuses=["valid", "valid"])).status_code == 200
     source.dispose()
     counts = copy_sqlite(path, postgres)
+    assert counts["pair_decisions"] == 1
     assert counts["diagnostics"] == counts["account_security"] == 1
     assert counts["reports"] == counts["report_schedules"] == 1
     assert counts["patient_profiles"] == counts["cancer_cases"] == 1
@@ -169,3 +175,4 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
             assert client.post("/api/reviews/1", json=command).status_code == 200
         assert client.get("/api/records").json()[0]["result"] == "12"
         assert client.post("/api/assistant/query", json={"intent": "summary"}).json()["counts"]["invalid"] == 0
+        assert client.get("/api/assistant/5/matches").json()["history"][0]["verdict"] == "duplicate"

@@ -54,3 +54,10 @@ Named analysts and admins can use these [local rules](assistant.md).
 - `GET /api/assistant?intent=summary&offset=0` returns counts across all committed records, skipped import duplicates and up to ten matching rows ordered by ID. This read does not create an activity.
 - `POST /api/assistant/query` accepts only `{"intent":"missing"}` with one of `summary`, `missing`, `duplicates`, `results`, `units` or `codes`. Returns the first page and logs the selected topic.
 - `POST /api/assistant/{record_id}/review` accepts `{"confirmed":true,"reason":"Check source mapping"}`. The reason must contain 1–500 characters after trimming. Only pending invalid records are eligible. A stale or ineligible request returns 409.
+
+### Pair decisions
+
+Named analysts and admins can compare and classify exact matches.
+
+- `GET /api/assistant/{record_id}/matches?offset=0` returns one peer ordered by record ID, the total peer count, both rows and the latest ten decisions for the pair. Missing or unavailable matches return 404.
+- `POST /api/assistant/{record_id}/matches/{peer_id}` accepts `{"version":0,"statuses":["valid","valid"],"verdict":"uncertain","reason":"Verify the original orders","confirmed":true}`. Supply the two validation statuses in URL order and the latest decision version (zero initially). Verdicts are `duplicate`, `repeat` and `uncertain`. The trimmed reason must contain 1–500 characters. Stale versions, changed statuses or mismatched pairs return 409. The decision and audit event commit together.

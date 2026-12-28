@@ -145,3 +145,17 @@ class LoginSession(Base):
     session_key: Mapped[str] = mapped_column(String(64), unique=True)
     device: Mapped[str] = mapped_column(String(160))
     expires: Mapped[int] = mapped_column(BigInteger)
+
+
+class PairDecision(Base):
+    __tablename__ = "pair_decisions"
+    __table_args__ = (UniqueConstraint("left_id", "right_id", "version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    left_id: Mapped[int] = mapped_column(ForeignKey("lab_records.id"))
+    right_id: Mapped[int] = mapped_column(ForeignKey("lab_records.id"))
+    version: Mapped[int]
+    verdict: Mapped[str] = mapped_column(String(16))
+    actor: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

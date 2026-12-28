@@ -114,6 +114,21 @@ try {
   await integration.getByText('Import selected files').click()
   await integration.locator('article').filter({ hasText: 'Malformed UTF-8 JSON' }).waitFor()
   await integration.locator('article').filter({ hasText: 'Expected a collection Bundle' }).waitFor()
+  await page.locator('.upload-panel input[type=file]').setInputFiles({
+    name: 'pairs.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('source_id,patient_id,test_code,result,unit\nPAIR-A,P9,GLUCOSE,81,mg/dL\nPAIR-B,P9,GLUCOSE,81,mg/dL\n'),
+  })
+  await page.getByRole('button', { name: 'Upload & Validate' }).click()
+  await assistant.getByRole('button', { name: /Possible duplicates · [2-9]/ }).click()
+  const pair = assistant.locator('article').filter({ hasText: 'PAIR-A' }).first()
+  await pair.getByText('Compare matches').click()
+  await pair.getByRole('cell', { name: 'PAIR-B' }).waitFor()
+  await pair.getByLabel('Pair decision').selectOption('uncertain')
+  await pair.getByLabel('Decision reason').fill('Missing observation time')
+  assert.ok(await pair.getByText('Save decision').isDisabled())
+  await pair.getByRole('checkbox').check()
+  await pair.getByText('Save decision').click()
+  await pair.getByText('v1 · Needs investigation').waitFor()
   const security = page.locator('#security')
   await security.getByLabel('Audit action').fill('login')
   const audit = page.waitForEvent('download')

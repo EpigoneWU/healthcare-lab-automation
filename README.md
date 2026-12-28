@@ -177,6 +177,7 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 - `cancer_cases` keeps synthetic registrations and ordered stage, treatment and follow-up events.
 - `patient_profiles` stores optional synthetic details by exact patient ID.
 - `reviews` stores versioned corrections, reasons, actors, timestamps and validation findings.
+- `pair_decisions` retains versioned [side-by-side comparisons and decisions](docs/assistant.md#compare-possible-duplicates) by record pair. Back up the database before upgrading to migration 010.
 - `account_security` stores optional account protections. `login_sessions` tracks revocable named sessions.
 - `lab_users`: case-insensitive usernames, Argon2id hashes, roles, active status and session versions.
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.

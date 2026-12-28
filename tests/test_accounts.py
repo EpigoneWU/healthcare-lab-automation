@@ -710,3 +710,45 @@ def test_local_assistant(workspace):
     events = client.get("/api/audit", headers=owner).json()
     assert [(r["action"], r["actor"]) for r in events if r["channel"] == "rules"] == [
         ("assist_confirm", "analyst"), ("assist_query", "analyst")]
+
+
+def test_pair_decisions(workspace):
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("analyst", "viewer"):
+        add(client, owner, role, password)
+    viewer = headers(client, "viewer", password)
+    client.headers.update(headers(client, "analyst", password))
+    data = (b"source_id,patient_id,test_code,result,unit\nA,P,GLUCOSE,12,mg/dL\n"
+            b"B,P,GLUCOSE,12,mg/dL\nC,P,GLUCOSE,12,mg/dL\nD,P,GLUCOSE,12.0,mg/dL\n"
+            b"E,,GLUCOSE,12,mg/dL\nF,,GLUCOSE,12,mg/dL\n")
+    assert client.post("/api/upload", files={"file": ("pairs.csv", data)}).status_code == 200
+    before = client.get("/api/records").json()
+    path = "/api/assistant/1/matches"
+    assert client.get(path, headers=viewer).status_code == 403
+    first = client.get(path).json()
+    assert first["total"] == 2 and first["history"] == []
+    assert [row["source"] for row in first["rows"]] == ["A", "B"]
+    assert client.get(path + "?offset=1").json()["rows"][1]["source"] == "C"
+    assert client.get(path + "?offset=2").status_code == 404
+    assert client.get("/api/assistant/5/matches").status_code == 404
+    body = dict(verdict="uncertain", version=0, reason="No observation time",
+                confirmed=True, statuses=["valid", "valid"])
+    url = path + "/2"
+    assert client.post(url, json=body, headers=viewer).status_code == 403
+    for patch in ({"confirmed": False}, {"reason": " "}, {"verdict": "merge"}, {"actor": "owner"}):
+        assert client.post(url, json=body | patch).status_code == 422
+    for peer in ("1", "4", "99"):
+        assert client.post(path + "/" + peer, json=body).status_code == 409
+    assert client.post(url, json=body | {"statuses": ["invalid", "valid"]}).status_code == 409
+    assert client.post(url, json=body).json()["version"] == 1
+    reverse = "/api/assistant/2/matches/1"
+    assert client.post(reverse, json=body).status_code == 409
+    assert client.post(reverse, headers=owner, json=body | {
+        "version": 1, "verdict": "repeat", "reason": "Separate orders"}).status_code == 200
+    decisions = client.get(path).json()["history"]
+    assert [(r["actor"], r["verdict"]) for r in decisions] == [("owner", "repeat"), ("analyst", "uncertain")]
+    assert client.get(path + "?offset=1").json()["history"] == []
+    assert client.get("/api/records").json() == before
+    events = client.get("/api/audit", headers=owner).json()
+    assert len([e for e in events if e["action"] == "pair_decision"]) == 2

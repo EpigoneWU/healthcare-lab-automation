@@ -19,3 +19,9 @@
   background: #125950;
   color: white;
 }
+#assistant .pair { margin-block: 1rem; min-width: 0; }
+#assistant .pair .table-container { overflow-x: auto; }
+#assistant .pair td { white-space: pre-wrap; min-width: 8rem; }
+#assistant .pair tr.different { background: #fff3da; color: #553813; }
+#assistant .pair fieldset { display: grid; gap: .7rem; min-width: 0; }
+#assistant .pair input[type=checkbox] { width: auto; margin-right: .5rem; }

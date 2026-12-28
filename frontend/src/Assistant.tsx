@@ -1,3 +1,4 @@
+import PairComparison from "./PairComparison"
 import { useState } from 'react'
 import { request } from './api'
 import { useData } from './useData'
@@ -16,7 +17,7 @@ const intents = Object.keys(topics) as Intent[]
 type Report = {
   counts: Record<Intent | 'total' | 'invalid', number>
   skipped: number
-  items: {id: number; source: string; reasons: string[]; advice: string[]; pending: boolean}[]
+  items: {id: number; source: string; duplicate: boolean; reasons: string[]; advice: string[]; pending: boolean}[]
 }
 
 async function post(path: string, body: object) {
@@ -101,6 +102,7 @@ export default function Assistant({refresh, reload}: {refresh: number; reload: (
         <strong>#{row.id} · {row.source}</strong>
         <ul>{row.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
         {row.advice.map(tip => <p key={tip}>{tip}</p>)}
+        {row.duplicate && <PairComparison id={row.id} />}
         {row.pending && (selected === row.id ? <>
           <p>Start a review for #{row.id}? This records your reason and leaves all values unchanged.</p>
           <input aria-label="Assistant review reason" spellCheck={false} autoComplete="off" placeholder="Reason for review" value={reason}

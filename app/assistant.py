@@ -63,7 +63,7 @@ def analyse(db, intent, offset):
         if duplicate:
             reasons.append("Same patient, test, raw result and unit under different source IDs.")
             advice.append("Compare collection times and source IDs. Repeat tests can be legitimate.")
-        items.append(dict(id=record.id, source=record.source_id, reasons=reasons, advice=advice,
+        items.append(dict(id=record.id, source=record.source_id, duplicate=duplicate, reasons=reasons, advice=advice,
                           pending=record.status == "invalid" and not reviewed))
     return dict(counts=counts, skipped=skipped, items=items)
 

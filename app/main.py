@@ -4,7 +4,7 @@ from . import reports
 from . import registry
 from . import patients
 from . import reviews
-from . import assistant
+from . import assistant, pairs
 from contextlib import asynccontextmanager
 from .auth import (configured_token, require_access, router as accounts, signing_key,
                    check_mode, analyst, importer, audit_reader)
@@ -345,6 +345,7 @@ reports.register(api, get_db, page)
 patients.register(api, get_db)
 reviews.register(api, get_db, page)
 assistant.register(api, get_db)
+pairs.register(api, get_db)
 app.include_router(security.router)
 app.include_router(accounts)
 app.include_router(api)
