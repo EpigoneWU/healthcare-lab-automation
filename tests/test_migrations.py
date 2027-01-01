@@ -181,3 +181,4 @@ def test_named_account_transfer(postgres, tmp_path, monkeypatch):
         assert sum(row["total"] for row in monitor["cohorts"]) == 5
         scoped = client.get("/api/quality/monitor?start=2000-01-01&end=2099-12-31").json()
         assert scoped["totals"] == monitor["totals"] and scoped["pairs"] == monitor["pairs"]
+        assert client.get("/api/notifications").json() == []

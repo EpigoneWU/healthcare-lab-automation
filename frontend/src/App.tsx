@@ -1,3 +1,5 @@
+import { useNotifications } from './useNotifications'
+import { Notifications } from './Notifications'
 import Monitor from './Monitor'
 import Assistant from "./Assistant"
 import Security from './Security'
@@ -99,6 +101,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
   const [summary, setSummary] = useState<Summary | null>(null)
   const [decisions, setDecisions] = useState(0)
   const [refresh, setRefresh] = useState(0)
+  const centre = useNotifications(!isDemo && !viewer ? identity?.username : undefined, refresh + decisions)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState(false)
   const [search, setSearch] = useState('')
@@ -208,6 +211,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
         <a className="wordmark" href="#overview"><FlaskConical size={22} /> Healthcare Lab</a>
         <div className="mast-links">
           <a href="#records">Records</a>
+          {!isDemo && identity && !viewer && <a href="#notifications">Alerts {centre.page?.data ? '(' + centre.unread + ')' : ''}</a>}
           {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
           {!isDemo && identity && !viewer && <a href="#registry">Cancer registry</a>}
           {(isDemo || (identity && !viewer)) && <a href="#insights">Insights</a>}
@@ -416,6 +420,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
       {(isDemo || (identity && !viewer)) && <Insights refresh={refresh} />}
       {!isDemo && identity && !viewer && <Reports admin={identity.role === "admin"} refresh={refresh} />}
       {!isDemo && identity && !viewer && <Integrations canImport={canImport} admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
+      {!isDemo && identity && !viewer && <Notifications centre={centre} />}
       {!isDemo && identity && !viewer && <Monitor refresh={refresh + decisions} />}
       {!isDemo && identity && !viewer && <Assistant onDecision={() => setDecisions(v => v + 1)} refresh={refresh} reload={refreshData} />}
       {!isDemo && <Reviews refresh={refresh} role={identity?.role} reload={refreshData} />}

@@ -67,3 +67,9 @@ Named analysts and admins can compare and classify exact matches.
 `GET /api/quality/monitor?period=month` is a read-only aggregate for named analysts and administrators. Choose `month` (default) or `day`. The response contains `totals`, descending UTC `cohorts` with total, pending, active and approved counts, and `pairs` with current pair totals by latest decision. An empty workspace returns zero counts and an empty cohort list. See [metric definitions](monitor.md).
 
 Optional `start` and `end` must be supplied together as inclusive UTC import dates in YYYY-MM-DD order. Both members of a matching pair must be in range. JSON includes an executive summary and the scope. Choose `format=xlsx` or `format=pdf` to download a fresh aggregate report and log the export. For example, `GET /api/quality/monitor?period=day&start=2025-01-01&end=2025-01-31&format=pdf`. Invalid ranges or formats return 422.
+
+## In-app notifications
+
+Named analysts and administrators can call `GET /api/notifications?rate=10&rise=5&days=7&pairs=1`. All arguments are optional integers. Rate and rise accept 1–100, days accepts 1–365 and pairs accepts 1–1000000. Out-of-range values return 422.
+
+The read-only response is an array of active alerts with `kind`, `title`, `detail`, `target` and an opaque `version` for local read tracking. No alerts produces an empty array. See [threshold definitions](notifications.md).

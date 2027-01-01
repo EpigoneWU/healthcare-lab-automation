@@ -12,6 +12,7 @@ Use personal accounts for named audit events and role-based access. Keep all rec
 | Create missing profiles from Patient.birthDate | — | — | Yes |
 | Create, list and download aggregate reports | — | Yes | Yes |
 | Enable or disable recurring reports | — | — | Yes |
+| View local alerts and personalise thresholds | — | Yes | Yes |
 | Monitor import quality and review progress | — | Yes | Yes |
 | Query local quality rules, classify matching pairs and confirm a review | — | Yes | Yes |
 | Workspace registry insights | — | Yes | Yes |

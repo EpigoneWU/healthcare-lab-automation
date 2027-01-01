@@ -1,0 +1,9 @@
+#notifications form, #notifications .notice-tools { display:flex; flex-wrap:wrap; align-items:end; gap:1rem; margin:1rem 0; }
+#notifications label { display:grid; gap:.4rem; font-size:.875rem; }
+#notifications input { padding:.6rem; border:1px solid #adbec9; border-radius:6px; }
+#notifications details { margin:1rem 0; }
+#notifications summary { cursor:pointer; font-weight:600; }
+#notifications article { padding:1rem; margin:.8rem 0; border-left:4px solid #879da7; background:#f5f8fa; }
+#notifications article.new { border-color:#b15c16; background:#fff6e8; }
+#notifications h3 { margin:0; }
+#notifications article button { margin-left:1rem; }

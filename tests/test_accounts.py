@@ -829,3 +829,43 @@ def test_quality_exports(workspace):
     assert "50.0%" in text and "PRIVATEID" not in text and "2025-01-31" not in text
     events = client.get("/api/audit", headers=owner).json()
     assert events[0]["action"] == "export" and events[0]["actor"] == "analyst"
+
+
+def test_local_notifications(workspace):
+    from datetime import timedelta
+    from app.models import LabRecord, utc_now
+
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("analyst", "viewer"):
+        add(client, owner, role, password)
+    path = "/api/notifications"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=headers(client, "viewer", password)).status_code == 403
+    client.headers.update(headers(client, "analyst", password))
+    assert client.get(path).json() == []
+    for arg in ("days=0", "rise=101", "rate=0", "pairs=-1"):
+        assert client.get(path + "?" + arg).status_code == 422
+
+    def upload(rows):
+        data = b"source_id,patient_id,test_code,result,unit\n" + rows
+        assert client.post("/api/upload", files={"file": ("PRIVATE.csv", data)}).status_code == 200
+
+    upload(b"A,PRIVATE,GLUCOSE,12,mg/dL\n")
+    batch = b"B,PRIVATE,GLUCOSE,12,mg/dL\nC,PRIVATE,GLUCOSE,error,mg/dL\n"
+    upload(batch)
+    with Session(db.engine) as session:
+        session.get(LabRecord, 3).imported_at = utc_now() - timedelta(days=8)
+        session.commit()
+    first = client.get(path + "?rate=50&rise=50")
+    assert "PRIVATE" not in first.text
+    assert [n["kind"] for n in first.json()] == ["rate", "rise", "review", "pairs"]
+    assert client.get(path + "?rate=51&rise=51&days=9&pairs=2").json() == []
+    upload(batch)
+    assert client.get(path + "?rate=50&rise=50").json() == first.json()
+    assert client.post("/api/assistant/3/review", json=dict(confirmed=True, reason="Verify")).status_code == 200
+    assert client.post("/api/assistant/1/matches/2", json=dict(
+        confirmed=True, reason="Separate", version=0, verdict="repeat", statuses=["valid", "valid"])).status_code == 200
+    assert [n["kind"] for n in client.get(path).json()] == ["rate", "rise"]
+    upload(b"D,PRIVATE,GLUCOSE,32,mg/dL\n")
+    assert client.get(path).json() == []
