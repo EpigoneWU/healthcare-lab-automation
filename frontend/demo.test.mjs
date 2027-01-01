@@ -18,7 +18,7 @@ try {
     const toggle = page.getByRole('button', { name: 'Toggle navigation' })
     async function visit(id) {
       if (width < 901) await toggle.click()
-      await page.locator('#sidebar a[href="#' + id + '"]').click()
+      await page.locator('#sidebar a[title][href="#' + id + '"]').click()
       await page.locator('#' + id).waitFor()
       assert.equal(await page.locator('.dashboard > div:visible').count(), 1)
     }

@@ -9,7 +9,7 @@ try {
   const password = randomBytes(24).toString('hex')
   await page.goto('http://127.0.0.1:18971/')
   async function visit(id) {
-    await page.locator('#sidebar a[href="#' + id + '"]').click()
+    await page.locator('#sidebar a[title][href="#' + id + '"]').click()
     await page.locator('#' + id).waitFor()
   }
   async function login(username, secret) {
