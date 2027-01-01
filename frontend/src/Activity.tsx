@@ -70,6 +70,7 @@ function details(row: EventRow) {
   if (row.channel === 'rules') return 'Local rules'
   if (row.channel === 'account') return 'Completed'
   switch (row.action) {
+    case 'assignment': return 'Task updated'
     case "review": return "Record review"
     case "profile": return "Synthetic profile updated"
     case "registry": return "Registry updated"

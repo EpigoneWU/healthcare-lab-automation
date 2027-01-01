@@ -869,3 +869,54 @@ def test_local_notifications(workspace):
     assert [n["kind"] for n in client.get(path).json()] == ["rate", "rise"]
     upload(b"D,PRIVATE,GLUCOSE,32,mg/dL\n")
     assert client.get(path).json() == []
+
+
+def test_task_assignment_and_personal_alerts(workspace):
+    from app.models import utc_now
+    client, password = workspace
+    owner = headers(client, "owner", password)
+    for role in ("viewer", "analyst"):
+        add(client, owner, role, password)
+    viewer = headers(client, "viewer", password)
+    analyst = headers(client, "analyst", password)
+    client.headers.update(owner)
+    path = "/api/tasks"
+    assert client.get(path).json()["rows"] == []
+    assert client.get(path, headers=viewer).status_code == 403
+    data = b"source_id,patient_id,test_code,result,unit\nA,P,GLUCOSE,x,g/dL\nB,P,GLUCOSE,2,mg/dL\nC,P,GLUCOSE,-1,mg/dL\n"
+    assert client.post("/api/upload", files={"file": ("work.csv", data)}).status_code == 200
+    assert client.get(path).json()["users"] == ["analyst", "owner"]
+    assert client.get(path, headers=analyst).json()["users"] == []
+    assert client.get(path + "?mine=true").json()["rows"] == []
+    body = dict(version=0, owner="analyst", priority="High", due="2001-01-01")
+    url = path + "/3"
+    assert client.put(path + "/2", json=body).status_code == 409
+    assert client.put(url, json=body, headers=viewer).status_code == 403
+    for patch in ({"owner": "viewer"}, {"priority": "Other"}, {"due": "bad"}, {"stage": "Approved"}):
+        assert client.put(url, json=body | patch).status_code == 422
+    assert client.put(url, json=body | {"owner": "owner"}, headers=analyst).status_code == 403
+    assert client.put(url, json=body, headers=analyst).json()["version"] == 1
+    assert client.put(url, json=body).status_code == 409
+    card, = client.get(path + "?mine=true", headers=analyst).json()["rows"]
+    assert card["overdue"] and card["stage"] == "Pending" and card["id"] == 3
+    assert client.get(path).json()["rows"][0] == card
+    assert len(client.get("/api/reviews?record_id=3").json()) == 1
+
+    def alerts(headers):
+        return [a for a in client.get("/api/notifications", headers=headers).json() if a["kind"] == "tasks"]
+
+    assert not alerts(owner) and "Overdue: 1" in alerts(analyst)[0]["detail"]
+    assert client.put(url, json=body | dict(version=1, owner="owner", due=str(utc_now().date()))).json()["version"] == 2
+    assert not alerts(analyst) and "Due today: 1" in alerts(owner)[0]["detail"]
+    assert client.put(url, json=body | {"version": 2}, headers=analyst).status_code == 403
+    for version, action in enumerate(["start", "correct", "validate", "approve"]):
+        cmd = dict(version=version, action=action, reason="Synthetic test")
+        if action == "correct":
+            cmd["changes"] = {"result": "15"}
+        assert client.post("/api/reviews/3", json=cmd).status_code == 200
+    done = client.get(path + "?mine=true").json()
+    assert done["completed"] == 1 and done["average_hours"] >= 0
+    assert done["rows"][0]["stage"] == "Approved" and not alerts(owner)
+    assert client.put(url, json=body | {"version": 2}).status_code == 409
+    audit = client.get("/api/audit?limit=100").json()
+    assert {a["actor"] for a in audit if a["action"] == "assignment"} == {"owner", "analyst"}

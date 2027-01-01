@@ -73,3 +73,11 @@ Optional `start` and `end` must be supplied together as inclusive UTC import dat
 Named analysts and administrators can call `GET /api/notifications?rate=10&rise=5&days=7&pairs=1`. All arguments are optional integers. Rate and rise accept 1–100, days accepts 1–365 and pairs accepts 1–1000000. Out-of-range values return 422.
 
 The read-only response is an array of active alerts with `kind`, `title`, `detail`, `target` and an opaque `version` for local read tracking. No alerts produces an empty array. See [threshold definitions](notifications.md).
+
+## Review tasks
+
+Named analysts and administrators can use the [review board](tasks.md).
+
+- `GET /api/tasks?mine=false` returns cards, completed count and mean completed review duration in hours. Only admins receive an eligible user list. Set `mine=true` for personal work.
+- `PUT /api/tasks/{record_id}` accepts `{"owner":"analyst","priority":"High","due":"2027-04-30","version":0}`. Use High, Normal or Low and an ISO date or null. Use the version returned by the board. Administrators can clear the owner with null. Stale or closed tasks return 409. Plans never advance review status.
+- `GET /api/reviews?record_id=1` focuses the open queue on one record. Add `approved=true` for completed history.

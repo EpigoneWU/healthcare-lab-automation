@@ -108,9 +108,11 @@ def register(api, get_db, page):
         return quality(db)
 
     @api.get("/reviews", dependencies=[Depends(analyst)])
-    def queue(response: Response, approved: bool = False, limit: int = Query(25, ge=1, le=100),
+    def queue(response: Response, record_id: int | None = None, approved: bool = False, limit: int = Query(25, ge=1, le=100),
               offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
         stmt = select(LabRecord).order_by(LabRecord.id)
+        if record_id is not None:
+            stmt = stmt.where(LabRecord.id == record_id)
         if approved:
             stmt = stmt.where(LabRecord.id.in_(select(Review.record_id).where(Review.stage == "Approved")))
         else:

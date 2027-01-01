@@ -16,7 +16,7 @@ type Revision = {
   reason: string
 }
 type Item = { id: number; original: Fields; fhir: boolean; history: Revision[]; issues: string[] }
-type Props = { refresh: number; role?: string; reload: () => void }
+type Props = { focus?: { id: number; done: boolean }; clear: () => void; refresh: number; role?: string; reload: () => void }
 const hints: Record<string, string> = {
   Completeness: 'No missing fields',
   'Accuracy proxy': 'No numeric rule failures',
@@ -91,11 +91,12 @@ function Editor({ row, role, reload }: Pick<Props, 'role' | 'reload'> & { row: I
   </article>
 }
 
-function Queue({ refresh, role, reload }: Props) {
-  const [approved, setApproved] = useState(false)
-  const page = usePage<Item>('/api/reviews?approved=' + approved, refresh)
+function Queue({ refresh, role, reload, focus, clear }: Props) {
+  const [approved, setApproved] = useState(focus?.done ?? false)
+  const page = usePage<Item>('/api/reviews?approved=' + approved + (focus ? '&record_id=' + focus.id : ''), refresh)
   return <>
     <h2>Review queue</h2>
+    {focus && <p>Showing task #{focus.id} <button onClick={clear}>Show all reviews</button></p>}
     {!role && <p>Sign in with an analyst or administrator account to edit.</p>}
     <select aria-label="Review stage" value={String(approved)} onChange={e => {
       page.reset()
@@ -126,6 +127,6 @@ export default function Reviews(props: Props) {
     <div className="quality-grid">{metrics && Object.entries(metrics).map(([label, value]) =>
       <div key={label}>{label}<strong>{value === null ? '—' : value + '%'}</strong><small>{hints[label]}</small></div>)}</div>
     {metrics && !Object.keys(metrics).length && <p>Unable to load quality metrics.</p>}
-    {props.role !== 'viewer' && <Queue {...props} />}
+    {props.role !== 'viewer' && <Queue key={props.focus ? props.focus.id + '-' + props.focus.done : 'all'} {...props} />}
   </section>
 }

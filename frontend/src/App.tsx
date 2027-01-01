@@ -1,5 +1,6 @@
 import { useNotifications } from './useNotifications'
 import { Notifications } from './Notifications'
+import Tasks from './Tasks'
 import Monitor from './Monitor'
 import Assistant from "./Assistant"
 import Security from './Security'
@@ -99,6 +100,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
   const canImport = identity?.role !== 'analyst' || identity.imports !== false
   const canWrite = !isDemo && !viewer
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [focusTask, setFocusTask] = useState<{ id: number; done: boolean }>()
   const [decisions, setDecisions] = useState(0)
   const [refresh, setRefresh] = useState(0)
   const centre = useNotifications(!isDemo && !viewer ? identity?.username : undefined, refresh + decisions)
@@ -211,6 +213,7 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
         <a className="wordmark" href="#overview"><FlaskConical size={22} /> Healthcare Lab</a>
         <div className="mast-links">
           <a href="#records">Records</a>
+          {!isDemo && identity && !viewer && <a href="#tasks">Tasks</a>}
           {!isDemo && identity && !viewer && <a href="#notifications">Alerts {centre.page?.data ? '(' + centre.unread + ')' : ''}</a>}
           {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
           {!isDemo && identity && !viewer && <a href="#registry">Cancer registry</a>}
@@ -420,10 +423,12 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
       {(isDemo || (identity && !viewer)) && <Insights refresh={refresh} />}
       {!isDemo && identity && !viewer && <Reports admin={identity.role === "admin"} refresh={refresh} />}
       {!isDemo && identity && !viewer && <Integrations canImport={canImport} admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
+      {!isDemo && identity && !viewer && <Tasks username={identity.username} admin={identity.role === 'admin'}
+        refresh={refresh} reload={refreshData} open={(id, done) => setFocusTask({ id, done })} />}
       {!isDemo && identity && !viewer && <Notifications centre={centre} />}
       {!isDemo && identity && !viewer && <Monitor refresh={refresh + decisions} />}
       {!isDemo && identity && !viewer && <Assistant onDecision={() => setDecisions(v => v + 1)} refresh={refresh} reload={refreshData} />}
-      {!isDemo && <Reviews refresh={refresh} role={identity?.role} reload={refreshData} />}
+      {!isDemo && <Reviews focus={focusTask} clear={() => setFocusTask(undefined)} refresh={refresh} role={identity?.role} reload={refreshData} />}
       {!viewer && <div id="activity"><Activity refresh={refresh + decisions} canAudit={identity?.role !== 'analyst'} /></div>}
       {identity?.role === 'admin' && <Accounts username={identity.username} />}
       {identity && <Security admin={identity.role === 'admin'} />}

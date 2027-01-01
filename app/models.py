@@ -159,3 +159,14 @@ class PairDecision(Base):
     actor: Mapped[str] = mapped_column(String(64))
     reason: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class Assignment(Base):
+    __tablename__ = "review_assignments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("lab_records.id"), unique=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("lab_users.id"), index=True)
+    priority: Mapped[str] = mapped_column(String(8))
+    due: Mapped[date | None]
+    version: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": version}

@@ -19,6 +19,8 @@ Use personal accounts for named audit events and role-based access. Keep all rec
 | Register synthetic cases, append events and export registry statistics | — | Yes | Yes |
 | Patient directory, trends and history | — | Yes | Yes |
 | Edit synthetic patient details | — | — | Yes |
+| View tasks, claim unassigned work and edit own plan | — | Yes | Yes |
+| Assign, reassign or unassign team tasks | — | — | Yes |
 | Review queue, draft corrections and revalidation | — | Yes | Yes |
 | Approve corrections | — | — | Yes |
 | Full audit log and account management | — | — | Yes |

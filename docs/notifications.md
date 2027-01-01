@@ -22,3 +22,7 @@ Use **Mark read**, **Mark unread**, **Unread only** or **Mark all as read**. Mar
 Thresholds and read markers are saved per username in this browser's local storage. They do not sync between devices. Clearing site data resets them. When storage is blocked, changes apply only to the current session. No record values or patient identifiers are stored by the notification controls.
 
 The centre makes a same-origin request and sends no email. It leaves the existing worker and any separately configured delivery settings unchanged. No background checks run when the app is closed.
+
+## Personal task reminders
+
+An additional **Your review tasks** alert appears for active assignments. It counts open, due today and overdue tasks using UTC deadlines. Assignment edits and changes to the due or overdue counts can restore unread status. This alert is independent of the four adjustable thresholds. See [Review tasks](tasks.md).

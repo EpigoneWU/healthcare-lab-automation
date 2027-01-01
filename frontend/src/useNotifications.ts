@@ -4,10 +4,10 @@ import { useData } from './useData'
 
 const defaults = { rate: 10, rise: 5, days: 7, pairs: 1 }
 type Limits = typeof defaults
-type Kind = keyof Limits
+type Kind = keyof Limits | 'tasks'
 const labels = { rate: 'Invalid records in latest import (%)', rise: 'Increase (percentage points)', days: 'Review age (days)', pairs: 'Open pairs' }
 const max = { rate: 100, rise: 100, days: 365, pairs: 1000000 }
-const kinds = Object.keys(defaults) as Kind[]
+const kinds = Object.keys(defaults) as (keyof Limits)[]
 export type Notice = { kind: Kind; version: string; title: string; detail: string; target: string }
 type Settings = { limits: Limits; read: Partial<Record<Kind, string>> }
 

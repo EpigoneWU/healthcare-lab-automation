@@ -6,18 +6,18 @@ from fastapi import Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import Activity, LabRecord, PairDecision, Review, utc_now
+from .models import Activity, Assignment, LabRecord, PairDecision, Review, utc_now
 from .monitor import pair_progress
 from .patients import reader
 
 
 def register(api, get_db):
-    @api.get("/notifications", dependencies=[Depends(reader)])
+    @api.get("/notifications")
     def notifications(rate: int = Query(10, ge=1, le=100),
                       rise: int = Query(5, ge=1, le=100),
                       days: int = Query(7, ge=1, le=365),
                       pairs: int = Query(1, ge=1, le=1000000),
-                      db: Session = Depends(get_db)):
+                      principal=Depends(reader), db: Session = Depends(get_db)):
         alerts = []
 
         def add(kind, title, detail, target, *state):
@@ -63,4 +63,14 @@ def register(api, get_db):
             add("pairs", "Matching pairs need attention",
                 f"Awaiting decision: {stats['pending']}. Under investigation: {stats['uncertain']}. "
                 f"Open pair threshold: {pairs}.", "assistant", stats, last, approved, pairs)
+        assigned = db.execute(select(Assignment.id, Assignment.version, Assignment.due)
+                              .join(LabRecord, LabRecord.id == Assignment.record_id)
+                              .where(Assignment.user_id == principal.user_id, LabRecord.status == "invalid")
+                              .order_by(Assignment.id)).all()
+        if assigned:
+            today = utc_now().date()
+            past = sum(1 for row in assigned if row.due and row.due < today)
+            due = sum(1 for row in assigned if row.due == today)
+            add("tasks", "Your review tasks", f"Open: {len(assigned)}. Due today: {due}. Overdue: {past}.",
+                "tasks", [(r.id, r.version) for r in assigned], due, past)
         return alerts
