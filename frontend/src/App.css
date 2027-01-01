@@ -360,25 +360,13 @@ th {
 
 /* Portfolio and workspace navigation */
 .dashboard { max-width: 1320px; padding-top: 0; }
-.mast, .wordmark, .demo-link, .dashboard-header button, .stat-card h3 {
+.wordmark, .demo-link, .dashboard-header button, .stat-card h3 {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.mast {
-  background: #102d40;
-  color: #e3f5fa;
-  gap: 26px;
-  padding: 17px 24px;
-  margin: 0 -24px 30px;
-  border-radius: 0 0 16px 16px;
-  font-size: 14px;
-  flex-wrap: wrap;
-}
-.mast a:hover { text-decoration: underline; }
 .wordmark { margin-right: auto; font-size: 18px; font-weight: 700; letter-spacing: -.4px; }
 .wordmark svg { color: #49c9b1; }
-.mast button { padding: 7px 14px; border-color: #577584; background: transparent; }
 .eyebrow { font-size: 11px; color: #08766e; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 8px; }
 .dashboard-header h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -1.2px; }
 .dashboard-header p, .records-header p { font-size: 14px; line-height: 1.5; margin: 0; }
@@ -415,10 +403,8 @@ button:hover:not(:disabled), .demo-link:hover { background: #065e58; }
 @media (max-width: 1000px) {
   .analytics-grid { grid-template-columns: 1fr 1fr; }
   .test-mix { grid-column: 1 / -1; }
-  .mast { gap: 14px; }
 }
 @media (max-width: 700px) {
-  .mast { margin: 0 -8px 24px; padding: 18px; }
   .wordmark { width: 100%; }
   .analytics-grid { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
@@ -436,7 +422,7 @@ button:hover:not(:disabled), .demo-link:hover { background: #065e58; }
 .accounts p { color: #526878; line-height: 1.5; }
 .accounts h2 { margin: 0; font-size: 19px; }
 .account-row { justify-content: space-between; padding: 14px 0; border-top: 1px solid #dfe7ec; }
-.account-row strong, .mast span { overflow-wrap: anywhere; }
+.account-row strong { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .accounts form { width: 100%; flex-direction: column; align-items: stretch; }
 }
@@ -478,27 +464,6 @@ button:hover:not(:disabled), .demo-link:hover { background: #065e58; }
 #registry select { display: block; max-width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #a8bfcc; }
 #registry .lab-event button { max-width: 100%; white-space: normal; }
 #registry li { padding: 5px 0; }
-
-/* Reserve the measured mast height for anchors, keyboard focus and scrollIntoView. */
-html { scroll-padding-top: calc(var(--mast-height, 0px) + 12px); }
-.mast { position: sticky; top: 0; z-index: 100; box-shadow: 0 5px 16px #102d401a; gap: 16px; flex-wrap: nowrap; }
-.mast-links { display: flex; align-items: center; gap: 18px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: thin; }
-.mast a, .mast button { white-space: nowrap; flex-shrink: 0; }
-.mast-links a { padding: 9px 0; }
-.mast a:focus-visible { outline: 2px solid #49c9b1; outline-offset: -2px; }
-.mast span { max-width: 145px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1180px) {
-  .mast { flex-wrap: wrap; gap: 4px 12px; padding: 10px 16px 4px; }
-  .mast .wordmark { width: auto; }
-  .mast-links { flex: 0 0 100%; order: 2; }
-}
-@media (max-width: 700px) {
-  .mast { margin-inline: -8px; font-size: 13px; padding-inline: 10px; }
-  .mast .wordmark { font-size: 15px; gap: 5px; }
-  .mast span { max-width: 20vw; }
-  .mast button { padding: 6px 8px; }
-}
-@media (max-width: 460px) { .mast span { display: none; } }
 
 #insights { background: #fff; margin: 28px 0; padding: clamp(14px,3vw,28px); border-radius: 16px; }
 #insights h2, #insights h3 { margin: 0; }

@@ -27,7 +27,7 @@ Alternatively, run `npm ci && npm run dev` in `frontend/` and open [the local de
 3. Clear the search, choose **All Records**, then search for `fhir:` to see the two imported Observations.
 4. Open **Activity**. The last upload skipped all 58 CSV rows because their source IDs already existed.
 
-5. Choose **Insights** in the sticky navigation. Explore the separate fictional registry, switch to quarterly or annual trends and compare diagnosis years.
+5. Choose **Insights** in the sidebar. Explore the separate fictional registry, switch to quarterly or annual trends and compare diagnosis years.
 
 The lab demo uses a fixed snapshot from the actual Python import and validation code. It contains no workspace records or credentials. The workspace supports authenticated imports, exports and persistent storage.
 
@@ -183,6 +183,12 @@ Set `TEST_POSTGRES_URL` to a disposable PostgreSQL database using the psycopg dr
 - `lab_records`: source ID, fictional patient ID, test code, raw result, unit, validity, timestamp.
 - `activity`: import attempts and generated exports.
 - `validation_issues`: relationship to record, issue code, explanation.
+
+## Workspace navigation
+
+Use the menu button to collapse the desktop sidebar or open the navigation drawer on phones and tablets. The top bar stays visible while scrolling. Submit a patient ID, source ID or test in the top search to open **Records** across all statuses. The bell opens personal alerts for analysts and administrators.
+
+Each available page has a bookmarkable fragment such as `#quality` or `#tasks`. Browser Back and Forward work within the dashboard. Changing pages preserves in-memory drafts and filters. Reloading or signing out clears unsaved work. **Security** also contains password settings. The dark mode and desktop sidebar preferences are saved in this browser when storage is available.
 
 ## Roadmap
 - **Phase 2**: Passkey support and additional account notification options.

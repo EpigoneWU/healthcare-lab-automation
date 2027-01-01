@@ -14,13 +14,16 @@ import Password from './Password'
 import Accounts from './Accounts'
 import type { Identity } from './Access'
 import { isDemo } from './demo'
-import { FlaskConical, RefreshCw, Layers, CircleCheck, TriangleAlert, Gauge, ArrowRight } from 'lucide-react'
+import { RefreshCw, Layers, CircleCheck, TriangleAlert, Gauge, ArrowRight } from 'lucide-react'
 import { request } from './api'
 import Activity from './Activity'
 import { usePage } from './usePage'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
+import { useWorkspace } from './useWorkspace'
+import { Navigation } from './Workspace'
+import './Workspace.css'
 import Analytics from './Analytics'
 import type { AnalyticsData } from './Analytics'
 
@@ -81,21 +84,8 @@ async function fetchDashboard() {
 }
 
 function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identity }) {
-  const mast = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const nav = mast.current!
-    const root = document.documentElement
-    const measure = () => root.style.setProperty('--mast-height', nav.offsetHeight + 'px')
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(nav)
-    const anchor = document.getElementById(location.hash.slice(1))
-    anchor?.scrollIntoView()
-    return () => {
-      observer.disconnect()
-      root.style.removeProperty('--mast-height')
-    }
-  }, [])
+  const workspace = useWorkspace(identity)
+  const view = workspace.current[0]
   const viewer = identity?.role === 'viewer'
   const canImport = identity?.role !== 'analyst' || identity.imports !== false
   const canWrite = !isDemo && !viewer
@@ -208,30 +198,13 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
   }
 
   return (
-    <main className="dashboard">
-      <nav ref={mast} className="mast" aria-label="Dashboard navigation">
-        <a className="wordmark" href="#overview"><FlaskConical size={22} /> Healthcare Lab</a>
-        <div className="mast-links">
-          <a href="#records">Records</a>
-          {!isDemo && identity && !viewer && <a href="#tasks">Tasks</a>}
-          {!isDemo && identity && !viewer && <a href="#notifications">Alerts {centre.page?.data ? '(' + centre.unread + ')' : ''}</a>}
-          {!isDemo && identity && !viewer && <a href="#patients">Patients</a>}
-          {!isDemo && identity && !viewer && <a href="#registry">Cancer registry</a>}
-          {(isDemo || (identity && !viewer)) && <a href="#insights">Insights</a>}
-          {!isDemo && identity && !viewer && <a href="#reports">Reports</a>}
-          {!isDemo && identity && !viewer && <a href="#integrations">Integrations</a>}
-          {!isDemo && <a href="#quality">Data quality</a>}
-          {!isDemo && identity && !viewer && <a href="#monitor">Monitor</a>}
-          {!isDemo && identity && !viewer && <a href="#assistant">Assistant</a>}
-          {!viewer && <a href="#activity">Activity</a>}
-          {identity && <a href="#security">Security</a>}
-          {identity?.role === 'admin' && <a href="#accounts">Accounts</a>}
-        </div>
-        {identity && <span title={identity.username}>{identity.username} · {identity.role}</span>}
-        {!isDemo && <a href="?demo=1">View demo</a>}
-        {isDemo && window.location.protocol !== 'file:' && <a href="./">Exit demo</a>}
-        {onLogout && <button onClick={onLogout}>Sign out</button>}
-      </nav>
+    <div className="lab-shell">
+      <Navigation workspace={workspace} identity={identity} unread={centre.page?.data ? centre.unread : undefined}
+        logout={onLogout} loading={loading} refresh={refreshData}
+        find={value => { page.reset(); setFilter('all'); setSearch(value) }} />
+      <main className="dashboard" aria-label={workspace.current[1]}>
+      {error && <p className="error">{error}</p>}
+      <div hidden={view !== 'overview'}>
       <header id="overview" className="dashboard-header">
         <div>
           <div className="eyebrow">{isDemo ? 'Read-only demo' : 'Workspace'} · Synthetic data only</div>
@@ -250,8 +223,6 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
           </button>
         )}
       </header>
-
-      {error && <p className="error">{error}</p>}
 
       {canWrite && canImport && <section className="upload-panel">
         <div>
@@ -329,6 +300,17 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
 
       {summary && summary.total_records > 0 && <Analytics data={analytics} />}
 
+      <div className="quick-links">
+        <a href="#records">Browse records <ArrowRight size={16} /></a>
+        {workspace.team && <>
+          <a href="#tasks">Review tasks <ArrowRight size={16} /></a>
+          <a href="#notifications">Unread alerts · {centre.page?.data ? centre.unread : '—'} <ArrowRight size={16} /></a>
+          <a href="#monitor">Quality trends <ArrowRight size={16} /></a>
+        </>}
+        {isDemo && <a href="#insights">Registry insights <ArrowRight size={16} /></a>}
+      </div>
+      </div>
+      <div hidden={view !== 'records'}>
       <section className="records" id="records">
         <div className="records-header">
           <div>
@@ -418,22 +400,50 @@ function App({ onLogout, identity }: { onLogout?: () => void; identity?: Identit
         </div>
         {page.pager}
       </section>
+      </div>
+      <div hidden={view !== 'patients'}>
       {!isDemo && identity && !viewer && <Patients admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
+      </div>
+      <div hidden={view !== 'registry'}>
       {!isDemo && identity && !viewer && <Registry refresh={refresh} reload={refreshData} />}
+      </div>
+      <div hidden={view !== 'insights'}>
       {(isDemo || (identity && !viewer)) && <Insights refresh={refresh} />}
+      </div>
+      <div hidden={view !== 'reports'}>
       {!isDemo && identity && !viewer && <Reports admin={identity.role === "admin"} refresh={refresh} />}
+      </div>
+      <div hidden={view !== 'integrations'}>
       {!isDemo && identity && !viewer && <Integrations canImport={canImport} admin={identity.role === "admin"} refresh={refresh} reload={refreshData} />}
+      </div>
+      <div hidden={view !== 'tasks'}>
       {!isDemo && identity && !viewer && <Tasks username={identity.username} admin={identity.role === 'admin'}
         refresh={refresh} reload={refreshData} open={(id, done) => setFocusTask({ id, done })} />}
+      </div>
+      <div hidden={view !== 'notifications'}>
       {!isDemo && identity && !viewer && <Notifications centre={centre} />}
+      </div>
+      <div hidden={view !== 'monitor'}>
       {!isDemo && identity && !viewer && <Monitor refresh={refresh + decisions} />}
+      </div>
+      <div hidden={view !== 'assistant'}>
       {!isDemo && identity && !viewer && <Assistant onDecision={() => setDecisions(v => v + 1)} refresh={refresh} reload={refreshData} />}
+      </div>
+      <div hidden={view !== 'quality'}>
       {!isDemo && <Reviews focus={focusTask} clear={() => setFocusTask(undefined)} refresh={refresh} role={identity?.role} reload={refreshData} />}
+      </div>
+      <div hidden={view !== 'activity'}>
       {!viewer && <div id="activity"><Activity refresh={refresh + decisions} canAudit={identity?.role !== 'analyst'} /></div>}
+      </div>
+      <div hidden={view !== 'accounts'}>
       {identity?.role === 'admin' && <Accounts username={identity.username} />}
+      </div>
+      <div hidden={view !== 'security'}>
       {identity && <Security admin={identity.role === 'admin'} />}
       {identity && <Password />}
-    </main>
+      </div>
+      </main>
+    </div>
   )
 }
 
